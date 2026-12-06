@@ -104,7 +104,7 @@ function buildSelect() {
     const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = c.boss && !state.bossUnlocked ? 'BOSS · ???' : c.name; cell.appendChild(nm);
     cell.addEventListener('click', (e) => {
       e.stopPropagation(); audio.unlock();
-      if (!available(i)) { audio.play('block'); flashHint('Beat any neta in VS CPU to unlock the boss.'); return; }
+      if (!available(i)) { audio.play('block'); flashHint('Win any match in VS CPU to unlock the boss.'); return; }
       audio.play('select');
       if (state.picking === 0) { state.p1 = i; state.picking = 1; } else { state.p2 = i; state.picking = 0; }
       refreshSelect();
@@ -167,10 +167,16 @@ input.onKey((code) => {
   else if (state.screen === 'select') {
     const n = ROSTER.length;
     const step = (cur, d) => { let v = cur; do { v = (v + d + n) % n; } while (!available(v)); return v; };
-    if (code === 'ArrowLeft' || code === 'KeyA') { state.p1 = step(state.p1, -1); audio.play('select'); refreshSelect(); }
-    if (code === 'ArrowRight' || code === 'KeyD') { state.p1 = step(state.p1, 1); audio.play('select'); refreshSelect(); }
-    if (code === 'ArrowUp' || code === 'KeyW') { state.p2 = step(state.p2, -1); audio.play('select'); refreshSelect(); }
-    if (code === 'ArrowDown' || code === 'KeyS') { state.p2 = step(state.p2, 1); audio.play('select'); refreshSelect(); }
+    // Keep the grid on the tab of the fighter just chosen, so the highlight is always visible.
+    const pickFor = (who, d) => {
+      state[who] = step(state[who], d); audio.play('select');
+      const group = ROSTER[state[who]].group || 'neta';
+      if (group !== state.tab) { state.tab = group; buildSelect(); } else refreshSelect();
+    };
+    if (code === 'ArrowLeft' || code === 'KeyA') pickFor('p1', -1);
+    if (code === 'ArrowRight' || code === 'KeyD') pickFor('p1', 1);
+    if (code === 'ArrowUp' || code === 'KeyW') pickFor('p2', -1);
+    if (code === 'ArrowDown' || code === 'KeyS') pickFor('p2', 1);
     if (code === 'KeyT') { state.stage = (state.stage + 1) % STAGES.length; store.set('kk-stage', state.stage); buildSelect(); }
     if (code === 'Digit1' || code === 'Digit2' || code === 'Digit3') { state.level = ['easy', 'normal', 'hard'][+code.slice(-1) - 1]; store.set('kk-level', state.level); buildSelect(); }
     if (code === 'Enter') startFight();
