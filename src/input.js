@@ -10,11 +10,24 @@ export class Pad {
     this.prev = { ...this.held };
     this.pressAge = { up: 99, punch: 99, kick: 99, grab: 99, super: 99 };
     this.hist = []; // recent directions, newest last, for motion inputs
+    this.frame = 0;
+    this.taps = { left: [], right: [], down: [] }; // frames of fresh direction presses
+  }
+  // A direction pressed this frame (not held over from the last one).
+  fresh(dir) { const t = this.taps[dir]; return t.length > 0 && t[t.length - 1] === this.frame; }
+  // Double tap: pressed now, and also pressed (then released) within the last `win` frames.
+  doubleTap(dir, win = 14) {
+    const t = this.taps[dir];
+    return t.length >= 2 && t[t.length - 1] === this.frame && this.frame - t[t.length - 2] <= win;
   }
   // virtual = state from a source (keyboard / touch / AI) for this frame
   update(virtual) {
     this.prev = { ...this.held };
     this.held = { ...virtual };
+    this.frame++;
+    for (const d of ['left', 'right', 'down']) {
+      if (this.held[d] && !this.prev[d]) { this.taps[d].push(this.frame); if (this.taps[d].length > 4) this.taps[d].shift(); }
+    }
     this.hist.push({ l: !!virtual.left, r: !!virtual.right, d: !!virtual.down });
     if (this.hist.length > 30) this.hist.shift();
     for (const k of Object.keys(this.pressAge)) {

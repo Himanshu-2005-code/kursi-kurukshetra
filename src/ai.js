@@ -2,9 +2,9 @@
 // "reaction time") and outputs virtual button presses, exactly like a player.
 
 const LEVELS = {
-  easy: { react: 24, block: 0.15, aggro: 0.35, special: 0.12, combo: 0.25, anti: 0.1, superP: 0.3, idle: 0.35 },
-  normal: { react: 13, block: 0.5, aggro: 0.55, special: 0.25, combo: 0.6, anti: 0.4, superP: 0.7, idle: 0.15 },
-  hard: { react: 6, block: 0.82, aggro: 0.7, special: 0.35, combo: 0.92, anti: 0.75, superP: 1, idle: 0.04 },
+  easy: { parry: 0, dash: 0.05, tech: 0.05, react: 24, block: 0.15, aggro: 0.35, special: 0.12, combo: 0.25, anti: 0.1, superP: 0.3, idle: 0.35 },
+  normal: { parry: 0.08, dash: 0.25, tech: 0.25, react: 13, block: 0.5, aggro: 0.55, special: 0.25, combo: 0.6, anti: 0.4, superP: 0.7, idle: 0.15 },
+  hard: { parry: 0.22, dash: 0.45, tech: 0.55, react: 6, block: 0.82, aggro: 0.7, special: 0.35, combo: 0.92, anti: 0.75, superP: 1, idle: 0.04 },
 };
 const BLANK = () => ({ left: false, right: false, up: false, down: false, punch: false, kick: false, grab: false, super: false });
 
@@ -49,6 +49,8 @@ export class CPU {
     const L = this.L;
     const seen = this.hist[Math.max(0, this.hist.length - 1 - L.react)];
 
+    // break throws
+    if (me.state === 'grabbed' && me.stateT === 3 && Math.random() < L.tech) { out.grab = true; return; }
     // keep executing a planned sequence
     if (this.queue.length) {
       const s = this.queue[0];
@@ -74,6 +76,11 @@ export class CPU {
     }
     if (!['idle', 'walk', 'crouch', 'blockstun'].includes(me.state)) return;
 
+    // parry: read an incoming attack and tap toward it at the last moment
+    if (opp.state === 'attack' && opp.move && !opp.move.grab && dist < 230 && ['idle', 'walk', 'crouch'].includes(me.state)) {
+      const left = opp.move.s - opp.moveT;
+      if (left >= 1 && left <= 4 && R() < L.parry) { this.queue.push({ k: {}, f: 1 }, { k: this.dirKeys(me, 'f'), f: 2 }, { k: {}, f: 4 }); return; }
+    }
     // defend: opponent is attacking near us, or a projectile is incoming
     const incoming = fight.proj.find((p) => p.owner === opp && Math.sign(p.vx) === Math.sign(me.x - p.x) && Math.abs(p.x - me.x) < 260);
     const oppAttacking = seen.state === 'attack' && dist < 260 || (seen.state === 'super');
@@ -110,6 +117,7 @@ export class CPU {
     if (dist > 330) {
       const projSlot = sp.fwdP?.spawn && this.ready(me, 'fwdP') ? 'punch' : sp.fwdK?.spawn && this.ready(me, 'fwdK') ? 'kick' : null;
       if (projSlot && R() < L.special * 1.6) { this.qcf(me, projSlot); return; }
+      if (R() < L.dash * 0.5) { const f = this.dirKeys(me, 'f'); this.queue.push({ k: f, f: 2 }, { k: {}, f: 2 }, { k: f, f: 2 }, { k: {}, f: 10 }); if (R() < 0.6) this.press(me, '', 'punch'); return; }
       if (R() < 0.12 * L.aggro) { this.hold(me, 'fu', 4); this.queue.push({ k: {}, f: 14 }); this.press(me, '', R() < 0.6 ? 'kick' : 'punch'); return; }
       this.hold(me, 'f', 12 + (R() * 16 | 0));
       return;
@@ -132,9 +140,13 @@ export class CPU {
       const opener = R();
       if (opp.state === 'blockstun' || (R() < 0.12)) { this.press(me, '', 'grab', 6); return; }
       if (opener < 0.18) { this.press(me, 'd', 'kick', 8); return; }
+      if (opp.crouching && R() < 0.5) { this.press(me, 'f', 'punch', 8); return; }
+      if (opener > 0.9) { this.press(me, 'b', 'kick', 8); return; }
       if (opener < 0.28 && this.ready(me, 'downP') && sp.downP.spec.kind !== 'counter' && R() < L.special * 2) { this.dd(me, 8); return; }
       if (opener < 0.34 && this.ready(me, 'downP') && sp.downP?.counter) { this.dd(me, 8); return; }
       this.press(me, '', opener < 0.7 ? 'punch' : 'kick', 2);
+    } else if (r < L.aggro + 0.1 && R() < L.dash) {
+      const b = this.dirKeys(me, 'b'); this.queue.push({ k: b, f: 2 }, { k: {}, f: 2 }, { k: b, f: 2 }, { k: {}, f: 12 });
     } else if (r < L.aggro + 0.2) {
       this.hold(me, 'b', 10);
     } else {

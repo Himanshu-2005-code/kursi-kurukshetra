@@ -66,6 +66,7 @@ export const POSES = {
   jumpPunch: mkPose({ lean: 0.25, thF: 1.2, shF: 0.0, thB: 0.4, shB: -0.8, uaF: 1.35, faF: 1.0, uaB: 0.5, faB: 2.3, mouth: 0.5, eyes: 'angry' }),
   hurt: mkPose({ lean: -0.38, head: -0.45, uaF: -0.35, faF: 0.15, uaB: -0.55, faB: -0.25, thF: 0.4, shF: 0.1, thB: -0.25, shB: -0.3, mouth: 0.8, eyes: 'shut', fistF: 0, fistB: 0 }),
   hurtLow: mkPose({ lean: 0.55, head: 0.3, uaF: 0.2, faF: 0.6, uaB: 0.3, faB: 0.5, thF: 0.5, shF: -0.2, thB: 0.1, shB: -0.5, mouth: 0.8, eyes: 'shut', fistF: 0, fistB: 0 }),
+  hurtMid: mkPose({ lean: 0.5, head: 0.35, uaF: 0.6, faF: 1.6, uaB: 0.4, faB: 1.4, thF: 0.25, shF: -0.1, thB: -0.3, shB: -0.4, mouth: 0.9, eyes: 'wide', fistF: 0, fistB: 0 }),
   block: mkPose({ lean: -0.06, head: 0.15, uaF: 1.0, faF: 2.95, uaB: 0.75, faB: 2.85, eyes: 'shut', mouth: 0.1 }),
   crouchBlock: mkPose({ lean: 0.25, head: 0.0, thF: 1.32, shF: -0.22, thB: 0.72, shB: -0.95, uaF: 1.0, faF: 2.95, uaB: 0.75, faB: 2.85, eyes: 'shut' }),
   down: mkPose({ rot: -1.52, lift: 16, lean: 0, head: -0.3, uaF: 2.6, faF: 2.9, uaB: 2.2, faB: 2.6, thF: 0.15, shF: 0.0, thB: 0.25, shB: 0.1, eyes: 'shut', mouth: 0.4, fistF: 0, fistB: 0 }),

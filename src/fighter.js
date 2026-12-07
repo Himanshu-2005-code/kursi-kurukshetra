@@ -21,6 +21,11 @@ export const NORMALS = {
   sweep: { name: 'sweep', pose: 'sweep', wind: 'crouch', s: 8, a: 4, r: 20, dmg: 62, box: [20, 168, 0, 40], lvl: 'low', hs: 18, bs: 12, kb: 4, kd: true, crouch: true },
   jP: { name: 'jP', pose: 'jumpPunch', wind: 'jump', s: 4, a: 7, r: 4, dmg: 52, box: [5, 88, 10, 95], lvl: 'overhead', air: true, hs: 15, bs: 10, kb: 3 },
   jK: { name: 'jK', pose: 'jumpKick', wind: 'jump', s: 5, a: 8, r: 4, dmg: 62, box: [20, 118, 15, 85], lvl: 'overhead', air: true, hs: 17, bs: 11, kb: 4 },
+  // command normals
+  cjab: { name: 'cjab', pose: 'lowPunch', wind: 'crouch', s: 4, a: 3, r: 9, dmg: 32, box: [10, 100, 40, 100], lvl: 'low', hs: 12, bs: 8, kb: 2, crouch: true, chain: { K: 'sweep' } },
+  hammer: { name: 'hammer', pose: 'overhand', wind: 'overWind', s: 13, a: 4, r: 16, dmg: 66, box: [10, 105, 60, 230], lvl: 'overhead', hs: 20, bs: 12, kb: 5, heavy: true, label: 'OVERHEAD' },
+  spin: { name: 'spin', pose: 'highKick', wind: 'kickWind', s: 11, a: 5, r: 20, dmg: 78, box: [25, 160, 120, 215], lvl: 'high', hs: 22, bs: 13, kb: 8, kd: true, heavy: true, spin: true, label: 'SPIN HEEL' },
+  dashPunch: { name: 'dashPunch', pose: 'dash', wind: 'dash', s: 3, a: 6, r: 14, dmg: 60, box: [10, 110, 110, 190], lvl: 'mid', hs: 18, bs: 11, kb: 7, kd: true, heavy: true, label: 'RUNNING BLOW' },
   grab: { name: 'grab', pose: 'grab', wind: 'stance', s: 4, a: 3, r: 22, box: [0, 78, 60, 200], grab: true },
 };
 
@@ -73,6 +78,8 @@ export class Fighter {
     this.armorUsed = false; this.lastPose = POSES.stance;
     this.poseOverride = null;
     this.cool = { fwdP: 0, fwdK: 0, downP: 0 };
+    this.parryT = 0; this.parryLock = 0; this.juggle = 0; this.hurtKind = 'high';
+    this.trail = []; this.landT = 0;
   }
 
   get grounded() { return this.y >= GROUND - 0.01; }
@@ -134,6 +141,7 @@ export class Fighter {
     this.setState('attack');
     if (def.invuln) this.invuln = def.invuln;
     if (def.special) this.fight?.popup(this, def.name);
+    else if (def.label) this.fight?.popup(this, def.label);
     if (!def.grab) audio.play('whoosh');
   }
 
@@ -144,6 +152,14 @@ export class Fighter {
     if (this.flash > 0) this.flash -= 0.12;
     if (this.invuln > 0) this.invuln--;
     for (const k in this.cool) if (this.cool[k] > 0) this.cool[k]--;
+    if (this.parryT > 0 && --this.parryT === 0) this.parryLock = 22; // whiffed parry: brief lockout so it can't be mashed
+    if (this.parryLock > 0) this.parryLock--;
+    if (this.landT > 0) this.landT--;
+    // afterimages for fast movement
+    const fast = this.state === 'dash' || this.state === 'backdash' || this.state === 'super' || (this.state === 'attack' && (this.move?.rush || this.move?.special || this.move?.name === 'dashPunch'));
+    if (fast && this.t % 2 === 0) { this.trail.push({ x: this.x, y: this.y, facing: this.facing, pose: this.pose(), a: 1 }); if (this.trail.length > 5) this.trail.shift(); }
+    for (const tr of this.trail) tr.a -= 0.09;
+    this.trail = this.trail.filter((tr) => tr.a > 0);
     if (this.bubble && --this.bubble.t <= 0) this.bubble = null;
     const inp = this.input();
     const { p } = inp;
@@ -155,6 +171,24 @@ export class Fighter {
       case 'idle': case 'walk': case 'crouch': this.neutral(fight, opp, inp); break;
       case 'jump': this.airborne(fight, opp, inp); break;
       case 'attack': this.attacking(fight, opp, inp); break;
+      case 'dash':
+        // short burst forward; can attack out of it
+        this.vx = (this.stateT < 10 ? 11 : 11 * Math.max(0, (16 - this.stateT) / 6)) * this.facing * this.char.stats.speed;
+        if (this.stateT % 3 === 0) fight.fx.dust(this.x - this.facing * 20, GROUND, 1);
+        if (p.pressed('punch')) { p.consume('punch'); this.vx *= 0.6; this.startMove(NORMALS.dashPunch); break; }
+        if (p.pressed('kick')) { p.consume('kick'); this.vx *= 0.6; this.startMove(NORMALS.sweep); break; }
+        if (this.stateT >= 16) { this.vx = 0; this.setState('idle'); }
+        break;
+      case 'backdash':
+        if (this.stateT === 1) { this.vy = -6; this.invuln = Math.max(this.invuln, 7); }
+        this.vx = -9 * this.facing * this.char.stats.speed * Math.max(0.2, 1 - this.stateT / 18);
+        if (this.stateT >= 18 && this.grounded) { this.vx = 0; this.setState('idle'); }
+        break;
+      case 'stagger':
+        // parried: wide open for a moment
+        this.vx *= 0.8;
+        if (this.stateT >= this.stun) this.setState('idle');
+        break;
       case 'hitstun': case 'blockstun':
         this.vx *= 0.82;
         if (this.stateT >= this.stun) this.setState(this.state === 'blockstun' && this.blockLow ? 'crouch' : 'idle');
@@ -190,8 +224,11 @@ export class Fighter {
       if (this.y > GROUND) {
         this.y = GROUND;
         const wasAir = this.vy > 2;
+        if (wasAir) this.landT = 8;
         this.vy = 0;
-        if (this.state === 'jump' || (this.state === 'attack' && this.move?.air)) { this.setState('idle'); this.move = null; this.vx = 0; if (wasAir) { audio.play('land'); fight.fx.dust(this.x, GROUND, 6); } }
+        this.juggle = 0;
+        if (this.state === 'backdash') { /* lands, keeps sliding */ }
+        else if (this.state === 'jump' || (this.state === 'attack' && this.move?.air)) { this.setState('idle'); this.move = null; this.vx = 0; if (wasAir) { audio.play('land'); fight.fx.dust(this.x, GROUND, 6); } }
         if (this.state === 'attack' && this.move?.rise && this.moveT > this.move.s + 2) { /* landing from uppercut handled in attacking */ }
       }
     }
@@ -212,6 +249,8 @@ export class Fighter {
       p.consume('punch');
       const sp = this.trySpecial('P');
       if (sp) return this.startMove(sp);
+      if (down) return this.startMove(NORMALS.cjab);
+      if (fwd) return this.startMove(NORMALS.hammer);
       return this.startMove(NORMALS.jab);
     }
     if (p.pressed('kick')) {
@@ -219,8 +258,15 @@ export class Fighter {
       const sp = this.trySpecial('K');
       if (sp) return this.startMove(sp);
       if (down) return this.startMove(NORMALS.sweep);
+      if (back) return this.startMove(NORMALS.spin);
       return this.startMove(NORMALS.kick);
     }
+    // Movement techniques: double-tap to dash or backdash; a fresh tap toward
+    // the opponent opens a short parry window.
+    const fwdDir = this.facing > 0 ? 'right' : 'left', backDir = this.facing > 0 ? 'left' : 'right';
+    if (this.grounded && p.doubleTap(fwdDir)) { this.setState('dash'); this.parryT = 0; audio.play('whoosh'); fight.fx.dust(this.x, GROUND, 6); return; }
+    if (this.grounded && p.doubleTap(backDir)) { this.setState('backdash'); audio.play('jump'); return; }
+    if (p.fresh(fwdDir) && this.parryLock <= 0 && this.parryT <= 0) this.parryT = 7;
     if (up && this.grounded) {
       p.consume('up');
       this.vy = -18.5; this.vx = (fwd ? 4.8 : back ? -4.2 : 0) * this.facing * spd;
@@ -302,7 +348,7 @@ export class Fighter {
     const s = this.state;
     const crouchBase = POSES.crouch;
     switch (s) {
-      case 'idle': return idlePose(this.t);
+      case 'idle': return this.landT > 0 ? lerpPose(idlePose(this.t), POSES.crouch, this.landT / 16) : idlePose(this.t);
       case 'walk': return walkPose(this.walkPhase, this.walkBack);
       case 'crouch': return lerpPose(POSES.stance, crouchBase, Math.min(1, this.stateT / 4));
       case 'jump': {
@@ -318,7 +364,11 @@ export class Fighter {
         if (t < m.s + m.a) return lerpPose(wind, act, Math.min(1, (t - m.s + 1) / 2));
         return lerpPose(act, base, ease(Math.min(1, (t - m.s - m.a) / Math.max(1, m.r))));
       }
-      case 'hitstun': return this.blockLow ? POSES.hurtLow : lerpPose(POSES.hurt, POSES.stance, Math.max(0, (this.stateT - this.stun * 0.6) / (this.stun * 0.4)));
+      case 'dash': return mkPose({ ...POSES.dash, uaF: 0.9, faF: 2.2, mouth: 0.2, eyes: 'angry' });
+      case 'backdash': return mkPose({ ...POSES.jump, lean: -0.25, head: 0.15, thF: 0.8, shF: -0.6 });
+      case 'stagger': return mkPose({ ...POSES.hurt, lean: -0.3 + Math.sin(this.stateT * 0.5) * 0.12, eyes: 'wide', mouth: 0.6 });
+      case 'hitstun': if (!this.blockLow && this.hurtKind === 'mid') return lerpPose(POSES.hurtMid, POSES.stance, Math.max(0, (this.stateT - this.stun * 0.6) / (this.stun * 0.4)));
+        return this.blockLow ? POSES.hurtLow : lerpPose(POSES.hurt, POSES.stance, Math.max(0, (this.stateT - this.stun * 0.6) / (this.stun * 0.4)));
       case 'blockstun': return this.blockLow ? POSES.crouchBlock : POSES.block;
       case 'knockdown': return POSES.fall;
       case 'down': return POSES.down;
