@@ -47,9 +47,33 @@ export class FX {
     this.p.push({ type: 'whip', x0, x1, y: f.y - 140 * k, life: 2, t: 0, color: m.whip });
   }
   flashScreen() { this.screenFlash = 1; }
+  // Sweat and spit spraying off a hit, away from the attacker.
+  sweat(x, y, dir, n = 4) {
+    for (let i = 0; i < n; i++) this.p.push({ type: 'drop', x, y: y + (Math.random() - 0.5) * 30, vx: dir * (2 + Math.random() * 5), vy: -2 - Math.random() * 4, g: 0.4, life: 26 + Math.random() * 10, t: 0 });
+  }
+  parry(x, y) {
+    this.p.push({ type: 'parry', x, y, life: 20, t: 0 });
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; this.p.push({ type: 'spark', x, y, vx: Math.cos(a) * 9, vy: Math.sin(a) * 9, life: 14, t: 0, color: '#bfe9ff', drag: 0.85 }); }
+  }
+  wallCrack(x, y) { this.under.push({ type: 'crack', x, y, life: 160, t: 0, seed: Math.random() * 1000 }); this.dust(x, y + 60, 10); }
 
   drawUnder(g) {
     for (const u of this.under) {
+      if (u.type === 'crack') {
+        const a = Math.min(1, (u.life - u.t) / 40);
+        g.save(); g.globalAlpha = a; g.strokeStyle = 'rgba(20,10,5,.85)'; g.lineWidth = 3;
+        const side = u.x < 640 ? 1 : -1;
+        let r = u.seed;
+        const rnd = () => { r = (r * 9301 + 49297) % 233280; return r / 233280; };
+        for (let i = 0; i < 8; i++) {
+          g.beginPath(); g.moveTo(u.x, u.y);
+          let cx = u.x, cy = u.y; const ang = (rnd() - 0.5) * 2.6;
+          for (let j = 0; j < 4; j++) { cx += side * (10 + rnd() * 22) * Math.cos(ang); cy += (10 + rnd() * 22) * Math.sin(ang) * 1.4; g.lineTo(cx, cy); }
+          g.stroke();
+        }
+        g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(u.x, u.y, 26, 40, 0, 0, 7); g.fill();
+        g.restore();
+      }
       if (u.type === 'crater') {
         const a = Math.min(1, (u.life - u.t) / 40);
         g.save(); g.globalAlpha = a;
@@ -90,6 +114,22 @@ export class FX {
           g.globalCompositeOperation = 'source-over';
           g.strokeStyle = `rgba(255,240,200,${0.8 * (1 - k)})`; g.lineWidth = 6 * (1 - k);
           g.beginPath(); g.ellipse(p.x, p.y + 60 * p.s, r * 1.2, r * 0.25, 0, 0, 7); g.stroke();
+          break;
+        }
+        case 'drop':
+          g.fillStyle = `rgba(220,240,255,${0.85 * (1 - k)})`;
+          g.beginPath(); g.ellipse(p.x, p.y, 2.2, 3.4, Math.atan2(p.vy, p.vx) + Math.PI / 2, 0, 7); g.fill();
+          break;
+        case 'parry': {
+          g.globalCompositeOperation = 'lighter';
+          const r = 20 + k * 90;
+          g.strokeStyle = `rgba(140,220,255,${1 - k})`; g.lineWidth = 8 * (1 - k);
+          g.beginPath();
+          for (let i = 0; i <= 6; i++) { const a = (i / 6) * Math.PI * 2 + k; g.lineTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); }
+          g.stroke();
+          const rg = g.createRadialGradient(p.x, p.y, 2, p.x, p.y, r);
+          rg.addColorStop(0, `rgba(255,255,255,${0.9 * (1 - k)})`); rg.addColorStop(1, 'rgba(120,200,255,0)');
+          g.fillStyle = rg; g.beginPath(); g.arc(p.x, p.y, r, 0, 7); g.fill();
           break;
         }
         case 'ring':

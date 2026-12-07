@@ -23,7 +23,10 @@ export class Fight {
     this.frame = 0;
     this.hitstop = 0; this.freeze = 0; this.shakeAmt = 0; this.dark = 0; this.excite = 0;
     this.cutin = null; this.popups = [];
-    this.stats = { maxCombo: [0, 0], supers: [0, 0], perfect: false, timeout: false };
+    this.stats = { maxCombo: [0, 0], supers: [0, 0], parries: [0, 0], counters: [0, 0], perfect: false, timeout: false };
+    this.impact = 0;
+    this.cam = { x: W / 2, y: H / 2, z: 1 };
+    this.motes = Array.from({ length: 40 }, () => ({ x: Math.random() * W, y: 120 + Math.random() * 480, s: 0.3 + Math.random() * 1.2, ph: Math.random() * 7 }));
     this.startRound(true);
   }
 
@@ -53,6 +56,8 @@ export class Fight {
     const [a, b] = this.f;
 
     if (this.cutin) { this.cutin.t++; if (this.cutin.t > 70) this.cutin = null; }
+    this.updateCamera();
+    if (this.impact > 0) this.impact--;
     if (this.freeze > 0) { this.freeze--; return; }
     if (this.hitstop > 0) { this.hitstop--; return; }
 
@@ -85,6 +90,17 @@ export class Fight {
       f.update(this, o);
       if (f.state === 'super') this.updateSuper(f, o);
       if (f.state === 'throwing') this.updateThrow(f, o);
+    }
+    for (const f of this.f) {
+      if (f.state === 'knockdown' && f.wallSplat && f.y < GROUND - 20 && (f.x <= 52 || f.x >= W - 52)) {
+        const wallDir = f.x <= 52 ? 1 : -1;
+        f.wallSplat = false; f.didSplat = true;
+        f.vx = wallDir * 3; f.vy = -7;
+        this.fx.wallCrack(f.x <= 52 ? 6 : W - 6, f.y - 120 * f.k);
+        this.fx.text(f.x + wallDir * 120, f.y - 230 * f.k, 'WALL SPLAT!', '#ffcc33', 1.1);
+        this.shake(12); this.hitstop = 6; audio.play('heavy');
+      }
+      if (f.state === 'down') f.didSplat = false;
     }
     this.pushApart();
     this.updateProjectiles();
@@ -145,6 +161,22 @@ export class Fight {
       this.fx.spark(px, py, '#ffd34d', 10); audio.play('block'); this.hitstop = 4; return 'armor';
     }
 
+    // Parry: a fresh tap toward the attacker just before the hit lands.
+    if (def.parryT > 0 && def.grounded && !hit.super && !hit.unblockable && ['idle', 'walk', 'crouch'].includes(def.state)) {
+      def.parryT = 0; def.parryLock = 0;
+      def.flash = 1; def.flashColor = '#7fd4ff';
+      def.meter = Math.min(1000, def.meter + 60);
+      this.fx.parry(px, py);
+      this.fx.text(def.x, def.y - 250 * def.k, 'PARRY!', '#7fd4ff', 1.2);
+      audio.play('parry');
+      this.hitstop = 14; this.excite = Math.min(1, this.excite + 0.3);
+      if (!at?.proj && Math.abs(att.x - def.x) < 260 && att.state === 'attack') {
+        att.move = null; att.setState('stagger'); att.stun = 22; att.vx = -dir * 2;
+      }
+      this.stats.parries[def.side]++;
+      return 'parry';
+    }
+
     // Block?
     const lowOk = !(hit.lvl === 'low') || def.pad.held.down;
     const highOk = !(hit.lvl === 'overhead') || !def.pad.held.down;
@@ -164,10 +196,22 @@ export class Fight {
     }
 
     // Hit!
-    const inCombo = ['hitstun', 'knockdown', 'bound', 'dizzy', 'grabbed'].includes(def.state);
+    // Juggles are limited: after three hits in the air the defender drops free.
+    if (def.state === 'knockdown' && !hit.super) {
+      if (def.juggle >= 3) return 'none';
+      def.juggle++;
+    }
+    const inCombo = ['hitstun', 'knockdown', 'bound', 'dizzy', 'grabbed', 'stagger'].includes(def.state);
+    // Counter hit: caught during the start-up of their own attack.
+    const counter = !hit.super && def.state === 'attack' && def.move && def.moveT < def.move.s;
     att.combo = inCombo ? att.combo + 1 : 1;
     const scale = Math.max(0.45, 1 - 0.09 * (att.combo - 1));
-    const dmg = hit.dmg * scale;
+    const dmg = hit.dmg * scale * (counter ? 1.25 : 1);
+    if (counter) {
+      this.fx.text(def.x, def.y - 255 * def.k, 'COUNTER HIT', '#ff4a3a', 1.1);
+      hit = { ...hit, hs: (hit.hs || 14) + 8 };
+      this.stats.counters[att.side]++;
+    }
     def.hp = Math.max(0, def.hp - dmg);
     def.flash = 0.9; def.flashColor = '#fff';
     // Attacking earns little; getting hit earns more, so the player who is
@@ -177,10 +221,13 @@ export class Fight {
     def.meter = Math.min(1000, def.meter + dmg * METER.hitDef * behind);
     this.stats.maxCombo[att.side] = Math.max(this.stats.maxCombo[att.side], att.combo);
     def.blockLow = def.crouching;
-    def.move = null; def.alpha = 1;
+    def.hurtKind = hit.lvl === 'high' || hit.lvl === 'overhead' ? 'high' : 'mid';
+    def.move = null; def.alpha = 1; def.parryT = 0;
     const heavy = hit.heavy || hit.kd || dmg > 80;
     this.fx.spark(px, py, heavy ? '#ffd34d' : '#fff', heavy ? 16 : 9);
-    if (heavy) this.fx.ring(px, py, att.char.color);
+    this.fx.sweat(px, py, dir, heavy ? 7 : 3);
+    if (heavy) { this.fx.ring(px, py, att.char.color); this.impact = Math.max(this.impact, counter || def.hp <= 0 ? 3 : 0); }
+    if (def.hp <= 0) this.impact = 4;
     audio.play(heavy ? 'heavy' : 'hit', Math.min(1.4, dmg / 60));
     this.hitstop = heavy ? 7 : 5;
     this.shake(heavy ? 9 : 4);
@@ -191,6 +238,7 @@ export class Fight {
       def.setState('knockdown');
       def.vx = dir * (hit.kb ? 4 + hit.kb * 0.6 : 6); def.vy = -(hit.launch || 10);
       def.y = Math.min(def.y, GROUND - 1);
+      def.wallSplat = (hit.kb || 0) >= 6 && !def.didSplat; // can bounce off the wall once
     } else if (hit.stun) {
       def.setState('dizzy'); def.stun = hit.stun; def.vx = dir * 2;
       this.fx.stars(def);
@@ -232,6 +280,17 @@ export class Fight {
   updateThrow(att, def) {
     const t = att.stateT;
     if (def.state !== 'grabbed') { att.setState('idle'); return; }
+    // Throw break: press grab during the first few frames of being grabbed.
+    if (t < 10 && def.pad.pressed('grab')) {
+      def.pad.consume('grab');
+      const d = def.x >= att.x ? 1 : -1;
+      att.setState('stagger'); att.stun = 10; att.vx = -d * 6;
+      def.setState('stagger'); def.stun = 10; def.vx = d * 6; def.y = GROUND;
+      this.fx.spark((att.x + def.x) / 2, GROUND - 150, '#ffffff', 12, true);
+      this.fx.text((att.x + def.x) / 2, GROUND - 260, 'THROW BREAK', '#ffffff', 1);
+      audio.play('block');
+      return;
+    }
     def.x = att.x + att.facing * (t < 16 ? 62 : 30);
     def.y = GROUND - (t < 16 ? 10 : 60);
     if (t === 18) {
@@ -285,7 +344,7 @@ export class Fight {
       const box = [p.x - p.w / 2, p.x + p.w / 2, p.y - p.h / 2, p.y + p.h / 2];
       if (p.pierce && p.hitTargets?.has(target)) continue;
       if (overlap(box, target.hurtbox())) {
-        const r = this.applyHit(p.owner, target, { dmg: p.dmg, hs: 18, bs: 12, kb: p.kb || 5, lvl: p.lvl, chip: p.chip, stun: p.stun, kd: p.kd, heavy: p.heavy, super: p.super }, { x: p.x, y: p.y });
+        const r = this.applyHit(p.owner, target, { proj: true, dmg: p.dmg, hs: 18, bs: 12, kb: p.kb || 5, lvl: p.lvl, chip: p.chip, stun: p.stun, kd: p.kd, heavy: p.heavy, super: p.super }, { x: p.x, y: p.y, proj: true });
         if (r === 'hit' && p.bind) this.onBindHit(p.owner, target);
         if (r !== 'none') {
           if (p.pierce) { p.hitTargets = p.hitTargets || new Set(); p.hitTargets.add(target); }
@@ -559,14 +618,45 @@ export class Fight {
     }
   }
 
+  // Dynamic camera: frames both fighters, zooms in when they are close,
+  // and pushes in on the loser after a KO and on the attacker during supers.
+  updateCamera() {
+    const [a, b] = this.f;
+    let tx = (a.x + b.x) / 2, ty = Math.min(a.y, b.y) - 150;
+    const dist = Math.abs(a.x - b.x);
+    let tz = 1 + 0.14 * Math.max(0, Math.min(1, (520 - dist) / 380));
+    const sup = this.f.find((f) => f.state === 'super');
+    if (sup) { tz = Math.max(tz, 1.12); }
+    if ((this.phase === 'ko' || this.phase === 'timeup') && this.koWinner && this.phaseT < 140) {
+      const l = this.f[1 - this.koWinner.side]; tx = l.x; ty = l.y - 120; tz = 1.28;
+    }
+    if (this.phase === 'intro' || this.phase === 'ready') { tz = 1.0; tx = W / 2; }
+    const k = this.cutin ? 0.04 : 0.09;
+    this.cam.z += (tz - this.cam.z) * k;
+    this.cam.x += (tx - this.cam.x) * k;
+    this.cam.y += (ty - this.cam.y) * k;
+    // clamp so the view never shows past the stage edges
+    const hw = W / 2 / this.cam.z, hh = H / 2 / this.cam.z;
+    this.cam.x = Math.max(hw, Math.min(W - hw, this.cam.x));
+    this.cam.y = Math.max(hh, Math.min(H - hh, this.cam.y));
+  }
+
+  applyCamera(g) {
+    const c = this.cam;
+    g.translate(W / 2, H / 2); g.scale(c.z, c.z); g.translate(-c.x, -c.y);
+  }
+
   // ---------------- rendering ----------------
   draw(g) {
     const sx = (Math.random() - 0.5) * this.shakeAmt, sy = (Math.random() - 0.5) * this.shakeAmt;
     g.save();
     const noir = this.f.some((f) => f.state === 'super' && f.char.super.gray && this.freeze <= 0);
     if (noir) g.filter = 'grayscale(1) contrast(1.15)';
+    g.save();
+    this.applyCamera(g);
     this.stage.draw(g, sx, sy, this.excite);
     g.translate(sx, sy);
+    this.drawMotes(g);
 
     if (this.dark > 0) { g.fillStyle = `rgba(0,0,0,${this.dark})`; g.fillRect(-20, -20, W + 40, H + 40); }
 
@@ -604,11 +694,19 @@ export class Fight {
       }
       const flash = Math.max(0, f.flash) || (f.state === 'super' && this.freeze > 0 ? 0.35 + 0.25 * Math.sin(this.frame * 0.8) : 0);
       const alpha = f.invuln > 0 && f.state === 'getup' ? (this.frame % 4 < 2 ? 0.55 : 1) : f.alpha;
-      if (f.state === 'super' || (f.move?.special && f.state === 'attack')) {
-        g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.25;
-        g.shadowColor = f.char.color; g.shadowBlur = 30;
-        drawFighter(g, f.look, f.pose(), f.x, f.y, f.facing, { alpha: 0.4 });
+      // motion trail: fading afterimages tinted with the fighter's colour
+      for (let i = 0; i < f.trail.length; i++) {
+        const tr = f.trail[i];
+        g.save(); g.globalAlpha = Math.max(0, tr.a) * 0.32;
+        drawFighter(g, f.look, tr.pose, tr.x, tr.y, tr.facing, { raw: true });
         g.restore();
+      }
+      if (f.state === 'super' || (f.move?.special && f.state === 'attack')) {
+        // aura glow on the floor under the fighter
+        const ag = g.createRadialGradient(f.x, GROUND, 4, f.x, GROUND, 150);
+        ag.addColorStop(0, f.char.color + 'aa'); ag.addColorStop(1, f.char.color + '00');
+        g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = ag;
+        g.beginPath(); g.ellipse(f.x, GROUND, 150, 34, 0, 0, 7); g.fill(); g.restore();
       }
       drawFighter(g, f.look, f.pose(), f.x, f.y, f.facing, { flash, flashColor: f.flash > 0 ? f.flashColor : f.char.color, alpha });
       if (f.state === 'dizzy') this.fx.drawStars(g, f);
@@ -618,13 +716,23 @@ export class Fight {
     for (const p of this.proj) this.drawProjectile(g, p);
     this.fx.draw(g);
 
+    // Impact frame: a split-second of stark black with white silhouettes on the
+    // biggest hits, the way fighting-game anime sells a blow.
+    if (this.impact > 0) {
+      g.fillStyle = this.impact % 2 ? 'rgba(10,0,0,.88)' : 'rgba(255,250,235,.85)';
+      g.fillRect(-50, -50, W + 100, H + 100);
+      for (const f of this.f) drawFighter(g, f.look, f.pose(), f.x, f.y, f.facing, { flash: 1, flashColor: this.impact % 2 ? '#fff' : '#120000', rim: false });
+    }
+
+    for (const f of this.f) if (f.bubble) this.drawBubble(g, f);
+    g.restore();
     g.restore();
 
     this.drawHUD(g);
-    for (const f of this.f) if (f.bubble) this.drawBubble(g, f);
     for (const p of this.popups) {
       g.save(); g.globalAlpha = Math.min(1, p.t / 15); g.font = '30px Anton, Impact'; g.textAlign = 'center';
-      g.lineWidth = 6; g.strokeStyle = '#000'; g.strokeText(p.text, p.x, p.y); g.fillStyle = p.color; g.fillText(p.text, p.x, p.y); g.restore();
+      const [qx, qy] = this.toScreen(p.x, p.y);
+      g.lineWidth = 6; g.strokeStyle = '#000'; g.strokeText(p.text, qx, qy); g.fillStyle = p.color; g.fillText(p.text, qx, qy); g.restore();
     }
     if (noir) {
       g.filter = 'none';
@@ -635,6 +743,21 @@ export class Fight {
     this.drawAnnouncer(g);
     if (this.cutin) this.drawCutin(g);
     this.fx.drawScreen(g);
+  }
+
+  toScreen(x, y) { const c = this.cam; return [(x - c.x) * c.z + W / 2, (y - c.y) * c.z + H / 2]; }
+
+  // Dust motes drifting through the stage lights, for depth and atmosphere.
+  drawMotes(g) {
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (const m of this.motes) {
+      m.y -= 0.15 * m.s; m.x += Math.sin(this.frame * 0.01 + m.ph) * 0.3;
+      if (m.y < 80) { m.y = 620; m.x = Math.random() * W; }
+      const a = 0.12 + 0.12 * Math.sin(this.frame * 0.03 + m.ph);
+      g.fillStyle = `rgba(255,235,200,${a})`;
+      g.beginPath(); g.arc(m.x, m.y, m.s * 1.6, 0, 7); g.fill();
+    }
+    g.restore();
   }
 
   drawBeam(g, f) {

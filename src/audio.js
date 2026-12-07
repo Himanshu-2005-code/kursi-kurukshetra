@@ -66,6 +66,7 @@ class AudioEngine {
       case 'stamp': this._tone(t, 0.15, 90, 40, 0.8); this._noise(t, 0.08, 2000, 1, 0.4); break;
       case 'crowd': { const f = this._noise(t, 1.4, 700, 0.5, 0.25); f.frequency.linearRampToValueAtTime(1100, t + 0.5); break; }
       case 'bell': for (let i = 0; i < 3; i++) this._tone(t + i * 0.16, 0.5, 1046, 1040, 0.18, 'triangle'); break;
+      case 'parry': this._tone(t, 0.35, 1800, 2400, 0.22, 'triangle'); this._tone(t + 0.02, 0.4, 2700, 3200, 0.12, 'sine'); this._noise(t, 0.1, 5000, 2, 0.25); break;
       case 'horn': this._tone(t, 0.5, 300, 290, 0.25, 'square'); this._tone(t, 0.5, 377, 370, 0.2, 'square'); break;
     }
   }
