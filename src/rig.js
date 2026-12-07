@@ -105,7 +105,10 @@ export function idlePose(t) {
 }
 
 // ---------- skeleton ----------
-const BONES = { thigh: 54, shin: 54, torso: 80, neck: 12, ua: 40, fa: 38, headR: 21 };
+const BONES = { thigh: 57, shin: 57, torso: 80, neck: 12, ua: 41, fa: 39, headR: 21 };
+// Heads are drawn at 85% so the body reads as adult human proportions (about 7.3 heads tall)
+// rather than the big-headed look of a cartoon.
+const HEAD = 0.85;
 
 function skeleton(pose, look) {
   const k = look.height || 1;
@@ -127,11 +130,15 @@ function skeleton(pose, look) {
   const elF = add(shF, pose.uaF, L.ua), hdF = add(elF, pose.faF, L.fa);
   const elB = add(shB, pose.uaB, L.ua), hdB = add(elB, pose.faB, L.fa);
   const headAng = up + pose.head * -1;
-  const headC = add(neck, headAng, L.neck + BONES.headR * k * 0.95);
+  const headC = add(neck, headAng, L.neck + BONES.headR * k * 0.95 * HEAD);
   return { k, L, hip, hipF, hipB, kneeF, footF, kneeB, footB, neck, shC, shF, shB, elF, hdF, elB, hdB, headC, up, headAng };
 }
 
 // ---------- primitives ----------
+// A thin, translucent edge a little darker than the surface: separates shapes the
+// way real lighting does, without the inked look of a cartoon.
+function edge(ctx, color, w = 0.8) { ctx.strokeStyle = shade(color, -0.45); ctx.globalAlpha *= 0.4; ctx.lineWidth = w; ctx.stroke(); ctx.globalAlpha /= 0.4; }
+
 function capsule(ctx, a, b, w1, w2, color, light = 0.18, outline = true) {
   const dx = b[0] - a[0], dy = b[1] - a[1];
   const len = Math.hypot(dx, dy) || 0.001;
@@ -141,8 +148,8 @@ function capsule(ctx, a, b, w1, w2, color, light = 0.18, outline = true) {
   g.addColorStop(0, shade(color, -0.5));
   g.addColorStop(0.18, shade(color, -0.22));
   g.addColorStop(0.45, color);
-  g.addColorStop(0.66, shade(color, light + 0.1));
-  g.addColorStop(0.74, shade(color, light * 0.6));
+  g.addColorStop(0.64, shade(color, light * 0.55));
+  g.addColorStop(0.76, shade(color, light * 0.3));
   g.addColorStop(0.92, shade(color, -0.2));
   g.addColorStop(1, shade(color, -0.05));
   ctx.beginPath();
@@ -152,7 +159,7 @@ function capsule(ctx, a, b, w1, w2, color, light = 0.18, outline = true) {
   ctx.closePath();
   ctx.fillStyle = g;
   ctx.fill();
-  if (outline) { ctx.strokeStyle = shade(color, -0.55); ctx.lineWidth = 1.4; ctx.stroke(); }
+  if (outline) edge(ctx, color);
 }
 
 function blob(ctx, x, y, rx, ry, color, rot = 0, light = 0.25) {
@@ -162,7 +169,7 @@ function blob(ctx, x, y, rx, ry, color, rot = 0, light = 0.25) {
   g.addColorStop(1, shade(color, -0.35));
   ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
   ctx.fillStyle = g; ctx.fill();
-  ctx.strokeStyle = shade(color, -0.55); ctx.lineWidth = 1.3; ctx.stroke();
+  edge(ctx, color, 0.7);
 }
 
 // local frame helper: point at (r forward, u up) relative to origin o with torso rotation
@@ -281,7 +288,7 @@ function drawShoe(ctx, foot, shinAng, color) {
   g.addColorStop(0, shade(color, 0.25)); g.addColorStop(1, shade(color, -0.4));
   ctx.beginPath();
   ctx.moveTo(-8, -6); ctx.quadraticCurveTo(10, -9, 20, -2); ctx.quadraticCurveTo(24, 4, 18, 6); ctx.lineTo(-9, 6); ctx.quadraticCurveTo(-12, 0, -8, -6);
-  ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = shade(color, -0.6); ctx.lineWidth = 1.3; ctx.stroke();
+  ctx.fillStyle = g; ctx.fill(); edge(ctx, color);
   ctx.fillStyle = shade(color, -0.65); ctx.fillRect(-9, 4, 29, 2.5);
   ctx.restore();
 }
@@ -369,7 +376,7 @@ function drawTorso(ctx, S, look, pose) {
   const g = ctx.createLinearGradient(...P(back - 8, T * 0.5), ...P(front + belly + 6, T * 0.5));
   g.addColorStop(0, shade(top.color, -0.4)); g.addColorStop(0.55, top.color); g.addColorStop(0.85, shade(top.color, 0.2)); g.addColorStop(1, shade(top.color, -0.12));
   ctx.fillStyle = g; ctx.fill();
-  ctx.strokeStyle = shade(top.color, -0.6); ctx.lineWidth = 1.5; ctx.stroke();
+  edge(ctx, top.color, 1);
 
   // fabric folds
   ctx.strokeStyle = shade(top.color, -0.25); ctx.lineWidth = 1.2;
@@ -419,7 +426,7 @@ function drawTorso(ctx, S, look, pose) {
     ctx.quadraticCurveTo(...P(front + belly * 0.8 + 1, T * 0.55), ...P(front + 1, T * 0.72));
     ctx.quadraticCurveTo(...P(front + 3, T * 0.95), ...P(front * 0.45, T + 5));
     ctx.closePath();
-    ctx.fillStyle = vg; ctx.fill(); ctx.strokeStyle = shade(v.color, -0.6); ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = vg; ctx.fill(); edge(ctx, v.color, 1);
     if (v.style === 'nehru') {
       ctx.fillStyle = shade(v.color, -0.5);
       for (let i = 0; i < 5; i++) { const p = P(front * 0.9 + belly * (0.15 * i), T - 8 - i * 15); ctx.beginPath(); ctx.arc(p[0], p[1], 2, 0, 7); ctx.fill(); }
@@ -452,7 +459,7 @@ function drawTorso(ctx, S, look, pose) {
     ctx.closePath();
     const pg = ctx.createLinearGradient(...P(back, T), ...P(front, 0));
     pg.addColorStop(0, shade(pc, -0.3)); pg.addColorStop(0.5, pc); pg.addColorStop(1, shade(pc, 0.15));
-    ctx.fillStyle = pg; ctx.fill(); ctx.strokeStyle = shade(pc, -0.55); ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = pg; ctx.fill(); edge(ctx, pc);
     ctx.strokeStyle = look.top.trim || '#d4af37'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(...P(back + 14, T + 5)); ctx.lineTo(...P(front + belly + 1, T * 0.22)); ctx.stroke();
     // trailing pallu behind the back shoulder
@@ -503,7 +510,7 @@ function drawSareeSkirt(ctx, S, look, pose) {
   ctx.closePath();
   const g = ctx.createLinearGradient(hb[0], 0, hf[0], 0);
   g.addColorStop(0, shade(c, -0.35)); g.addColorStop(0.6, c); g.addColorStop(1, shade(c, 0.15));
-  ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = shade(c, -0.55); ctx.lineWidth = 1.4; ctx.stroke();
+  ctx.fillStyle = g; ctx.fill(); edge(ctx, c);
   // pleats
   ctx.strokeStyle = shade(c, -0.25); ctx.lineWidth = 1.2; ctx.beginPath();
   for (let i = 0; i < 4; i++) { const t = 0.35 + i * 0.12; ctx.moveTo(lerp(hb[0], hf[0], t), hb[1] + 4); ctx.lineTo(lerp(ankleB[0], ankleF[0], t + 0.05), lerp(ankleB[1], ankleF[1], t) - 4); }
@@ -520,7 +527,7 @@ function drawHead(ctx, S, look, pose, opts) {
   const tilt = -(S.headAng - Math.PI); // rotation of head frame
   const skin = look.skin;
   // neck
-  capsule(ctx, S.neck, [hx - 3, hy + R * 0.6], 8.5 * k * (look.build || 1), 8 * k, shade(skin, -0.12), 0.1);
+  capsule(ctx, S.neck, [hx - 3, hy + R * 0.6 * HEAD], 7.6 * k * (look.build || 1), 7.2 * k, shade(skin, -0.12), 0.1);
   const ns = ctx.createRadialGradient(hx, hy + R * 0.85, 1, hx, hy + R * 0.85, R * 0.7);
   ns.addColorStop(0, 'rgba(30,10,5,0.4)'); ns.addColorStop(1, 'rgba(30,10,5,0)');
   ctx.fillStyle = ns; ctx.beginPath(); ctx.arc(hx, hy + R * 0.85, R * 0.7, 0, 7); ctx.fill();
@@ -528,6 +535,7 @@ function drawHead(ctx, S, look, pose, opts) {
   ctx.save();
   ctx.translate(hx, hy);
   ctx.rotate(tilt);
+  ctx.scale(HEAD, HEAD);
   const age = look.age || 0;
 
   // hair behind (bun / long)
@@ -555,7 +563,7 @@ function drawHead(ctx, S, look, pose, opts) {
   ctx.quadraticCurveTo(-R * 0.92, R * 0.15, -R * 0.85, -R * 0.2);
   ctx.closePath();
   ctx.fillStyle = fg; ctx.fill();
-  ctx.strokeStyle = shade(skin, -0.5); ctx.lineWidth = 1.4; ctx.stroke();
+  edge(ctx, skin, 0.9);
 
   // facial volume: eye socket shadow, cheekbone highlight, warm cheek, jaw shadow
   ctx.save(); ctx.clip();
@@ -746,7 +754,7 @@ function drawHair(ctx, R, look) {
   const h = look.hair, c = h.color;
   const hg = ctx.createLinearGradient(0, -R * 1.3, 0, R * 0.2);
   hg.addColorStop(0, shade(c, 0.22)); hg.addColorStop(0.6, c); hg.addColorStop(1, shade(c, -0.3));
-  ctx.fillStyle = hg; ctx.strokeStyle = shade(c, -0.45); ctx.lineWidth = 1.2;
+  ctx.fillStyle = hg; ctx.strokeStyle = shade(c, -0.25); ctx.lineWidth = 0.6;
   ctx.beginPath();
   switch (h.style) {
     case 'baldSides': // shiny scalp, hair only around the sides/back
@@ -880,12 +888,12 @@ export function drawFighter(ctx, look, pose, x, y, facing, opts = {}) {
     rc.globalCompositeOperation = 'source-over'; rc.clearRect(0, 0, LW, LH);
     rc.drawImage(L, 0, 0, LW, LH, 0, 0, LW, LH);
     rc.globalCompositeOperation = 'source-in';
-    rc.fillStyle = opts.rimColor || 'rgba(255,214,150,0.85)'; rc.fillRect(0, 0, LW, LH);
+    rc.fillStyle = opts.rimColor || 'rgba(255,226,190,0.7)'; rc.fillRect(0, 0, LW, LH);
     rc.globalCompositeOperation = 'destination-out';
     const sh = 2.4 * RES * Math.min(1, sc);
     rc.drawImage(L, 0, 0, LW, LH, sh * facing, -sh * 0.6, LW, LH);
     fc.globalCompositeOperation = 'source-atop';
-    fc.globalAlpha = 0.6;
+    fc.globalAlpha = 0.32;
     fc.drawImage(R, 0, 0, LW, LH, 0, 0, LW, LH);
     fc.globalAlpha = 1;
   }

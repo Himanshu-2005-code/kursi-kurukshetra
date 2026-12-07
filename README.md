@@ -64,7 +64,7 @@ Each character has three specials, intro, taunt, win and lose dialogue (optional
 
 Plain HTML, CSS and JavaScript (ES modules). There's no build step and there are no image or audio assets.
 
-- `src/rig.js`: procedural character renderer, with adaptive quality that steps the lighting down on slow devices. Characters are skeletons with joint angles plus a "look" (skin, clothes, hair, face). Each one is drawn with cylindrical shading, cloth creases, cast shadows, and a per-fighter lighting pass with key light, ground occlusion and rim light.
+- `src/rig.js`: procedural character renderer, with adaptive quality that steps the lighting down on slow devices. Characters are skeletons with joint angles plus a "look" (skin, clothes, hair, face). Each one is drawn with realistic adult proportions, soft edges instead of inked outlines, cylindrical shading, cloth creases, cast shadows, and a per-fighter lighting pass with key light, ground occlusion and a subtle rim light. Stages use a depth-of-field blur, real crowd silhouettes and soft contact shadows, and the game screen has a film-style colour grade and grain.
 - `src/roster.js`: the cast. Appearance, stats, specials, super and dialogue are all data.
 - `src/fighter.js`: movement, state machine, normals, motion-input specials, cooldowns.
 - `src/fight.js`: rounds, hit detection, blocking, parries, counter hits, juggles, wall splats, a dynamic camera, impact frames, projectiles, the seven supers, ballot pickups, HUD, speech bubbles, super cut-ins.

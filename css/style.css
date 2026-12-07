@@ -185,3 +185,10 @@ html, body { margin: 0; height: 100%; background: #0b0604; overflow: hidden; col
   .panel .cols p { margin: 0.6vh 0; }
   .panel h3 { font-size: 4.5vh; }
 }
+
+/* Film-style colour grade: slightly muted, more contrast, a warm cast. */
+#game { filter: contrast(1.07) saturate(0.86) sepia(0.07); }
+/* Fine film grain over the play area. */
+.grain { position: absolute; inset: 0; pointer-events: none; z-index: 5; opacity: .07; mix-blend-mode: overlay; background-size: 256px 256px; animation: grain .5s steps(4) infinite; }
+@keyframes grain { 0% { background-position: 0 0; } 25% { background-position: -60px 40px; } 50% { background-position: 50px -70px; } 75% { background-position: -30px -20px; } }
+@media (prefers-reduced-motion: reduce) { .grain { animation: none; } }

@@ -352,5 +352,18 @@ requestAnimationFrame(frame);
 if (touch) document.querySelector('.press').textContent = 'TAP TO START';
 
 // Expose for quick debugging in the console.
+// Film grain texture, generated once (desktop only: phones keep the frame rate).
+(() => {
+  if (touch) return;
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const x = c.getContext('2d'); const img = x.createImageData(256, 256);
+    for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
+    x.putImageData(img, 0, 0);
+    const el = document.createElement('div'); el.className = 'grain'; el.style.backgroundImage = `url(${c.toDataURL()})`;
+    document.getElementById('app').appendChild(el);
+  } catch {}
+})();
+
 window.__kk = state;
 window.__kkQuality = getQuality;

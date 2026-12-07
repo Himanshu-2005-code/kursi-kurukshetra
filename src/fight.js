@@ -677,8 +677,12 @@ export class Fight {
       if (f.state === 'pothole') continue;
       const hgt = Math.max(0, GROUND - f.y);
       const s = Math.max(0.35, 1 - hgt / 400);
-      g.fillStyle = `rgba(0,0,0,${0.38 * s * f.alpha})`;
-      g.beginPath(); g.ellipse(f.x, GROUND + 2, (f.state === 'down' ? 110 : 62) * s * (f.look.build || 1), 12 * s, 0, 0, 7); g.fill();
+      // soft contact shadow: dark right under the feet, fading outwards
+      const rx = (f.state === 'down' ? 115 : 66) * s * (f.look.build || 1), ry = 13 * s;
+      g.save(); g.translate(f.x, GROUND + 2); g.scale(1, ry / rx);
+      const sg = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+      sg.addColorStop(0, `rgba(0,0,0,${0.55 * s * f.alpha})`); sg.addColorStop(0.55, `rgba(0,0,0,${0.3 * s * f.alpha})`); sg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = sg; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill(); g.restore();
     }
 
     // beams under fighters

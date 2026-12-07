@@ -8,16 +8,51 @@ export const W = 1280, H = 720, GROUND = 640;
 function off(w = W, h = H) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 const rnd = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
+// A background person, head and shoulders, lit from the front-top: rounded
+// shoulders, a neck, an oval head with hair. Drawn at origin = shoulder centre.
+function person(g, col, skin, hair, sc = 1, r = Math.random) {
+  const w = (15 + r() * 4) * sc, h = 34 * sc;
+  const body = g.createLinearGradient(-w, -h * 0.2, w, h);
+  body.addColorStop(0, shade(col, 0.12)); body.addColorStop(0.6, col); body.addColorStop(1, shade(col, -0.45));
+  g.fillStyle = body;
+  g.beginPath();
+  g.moveTo(-w, h); g.quadraticCurveTo(-w * 1.05, -h * 0.05, -w * 0.45, -h * 0.12);
+  g.lineTo(w * 0.45, -h * 0.12); g.quadraticCurveTo(w * 1.05, -h * 0.05, w, h); g.closePath(); g.fill();
+  g.fillStyle = shade(skin, -0.25); g.fillRect(-3.2 * sc, -h * 0.3, 6.4 * sc, h * 0.2);
+  const hg = g.createRadialGradient(-2 * sc, -h * 0.55, 1, 0, -h * 0.45, 10 * sc);
+  hg.addColorStop(0, shade(skin, 0.12)); hg.addColorStop(1, shade(skin, -0.35));
+  g.fillStyle = hg; g.beginPath(); g.ellipse(0, -h * 0.45, 7.4 * sc, 9.2 * sc, 0, 0, 7); g.fill();
+  g.fillStyle = hair; g.beginPath(); g.ellipse(0, -h * 0.55, 7.8 * sc, 6 * sc, 0, Math.PI, 0); g.fill();
+}
+const SKINS = ['#c68e63', '#a8724a', '#d1a07a', '#8e5d3b', '#b98257'];
+const HAIRS = ['#16110e', '#2a1f18', '#5a5550', '#d8d4cc', '#1b1512'];
+
 function crowdStrip(colors, seed, w = 1500, h = 120, scale = 1) {
   const c = off(w, h); const g = c.getContext('2d'); const r = rnd(seed);
   for (let i = 0; i < w / (18 * scale); i++) {
     const x = i * 18 * scale + r() * 8, y = h - 40 * scale - r() * 20 * scale;
-    const col = colors[(r() * colors.length) | 0];
-    g.fillStyle = col; g.beginPath(); g.ellipse(x, y + 40 * scale, 16 * scale, 34 * scale, 0, 0, 7); g.fill();
-    g.fillStyle = shade('#6b4a35', -0.2 - r() * 0.4); g.beginPath(); g.arc(x, y + 2 * scale, 9 * scale, 0, 7); g.fill();
-    if (r() < 0.3) { g.fillStyle = '#111'; g.beginPath(); g.arc(x, y - 2 * scale, 9.5 * scale, Math.PI, 0); g.fill(); }
+    g.save(); g.translate(x, y + 12 * scale);
+    person(g, colors[(r() * colors.length) | 0], SKINS[(r() * SKINS.length) | 0], HAIRS[(r() * HAIRS.length) | 0], scale, r);
+    g.restore();
   }
-  return c;
+  // out of focus and a little darker: they are behind the fighters
+  const b = off(w, h); const bg = b.getContext('2d');
+  bg.filter = 'blur(1.4px) brightness(0.82) saturate(0.85)'; bg.drawImage(c, 0, 0);
+  return b;
+}
+
+// Pre-rendered, softly blurred member sprites for the House benches.
+function memberSprites() {
+  const out = []; const r = rnd(33);
+  const cols = ['#e9e2cf', '#d7ccb2', '#efe8d6', '#c9b994', '#f2efe7', '#7a2a2a'];
+  for (let i = 0; i < 8; i++) {
+    const c = off(48, 72); const g = c.getContext('2d');
+    g.translate(24, 40); person(g, cols[i % cols.length], SKINS[i % SKINS.length], HAIRS[(i * 3) % HAIRS.length], 1, r);
+    const b = off(48, 72); const bg = b.getContext('2d');
+    bg.filter = 'blur(1.1px) brightness(0.85)'; bg.drawImage(c, 0, 0);
+    out.push(b);
+  }
+  return out;
 }
 
 function vignette(g) {
@@ -260,6 +295,24 @@ function paintFilmSet() {
   return c;
 }
 
+// Photographic depth of field: the backdrop sits behind the fighters, so it is
+// softly out of focus and a touch less saturated, like a camera focused on them.
+// The floor stays sharp because the fighters stand on it.
+function depthOfField(src) {
+  const c = off(); const g = c.getContext('2d');
+  g.filter = 'blur(1.8px) saturate(0.9)';
+  g.drawImage(src, 0, 0);
+  g.filter = 'none';
+  g.save(); g.beginPath(); g.rect(0, 470, W, H - 470); g.clip();
+  g.filter = 'blur(0.6px)'; g.drawImage(src, 0, 0); g.filter = 'none';
+  g.restore();
+  // atmospheric haze toward the horizon
+  const hz = g.createLinearGradient(0, 300, 0, 480);
+  hz.addColorStop(0, 'rgba(200,190,175,0)'); hz.addColorStop(1, 'rgba(200,190,175,0.10)');
+  g.fillStyle = hz; g.fillRect(0, 300, W, 180);
+  return c;
+}
+
 const PAINTERS = { house: paintHouse, rally: paintRally, gully: paintGully, filmset: paintFilmSet };
 export const STAGES = [
   { id: 'house', name: 'THE HOUSE', sub: 'SESSION STALLED', music: 100 },
@@ -271,8 +324,9 @@ export const STAGES = [
 export class StageRenderer {
   constructor(id) {
     this.id = id;
-    this.bg = PAINTERS[id]();
+    this.bg = depthOfField(PAINTERS[id]());
     this.t = 0;
+    this.members = memberSprites();
     this.crowd = crowdStrip(['#e8e2d0', '#c8b48a', '#f0f0f0', '#d9c39a', '#8a6a4a'], 5);
     this.rallyCrowd = crowdStrip(['#c0392b', '#2980b9', '#f1c40f', '#8e44ad', '#16a085', '#ecf0f1'], 9, 1500, 160, 1.3);
     this.cow = { x: -200, active: false, wait: 900 };
@@ -288,10 +342,8 @@ export class StageRenderer {
           const x = 70 + i * 66 + (row * 30);
           if (Math.abs(x - 640) < 150) continue;
           const bob = Math.sin(this.t * (0.08 + excite * 0.12) + i * 1.7 + row) * (2 + excite * 6);
-          g.fillStyle = row ? '#e9e2cf' : '#d7ccb2';
-          g.beginPath(); g.ellipse(x, y + 22 + bob, 14, 20, 0, 0, 7); g.fill();
-          g.fillStyle = '#6a4630'; g.beginPath(); g.arc(x, y + bob, 9, 0, 7); g.fill();
-          if ((i + row) % 3 === 0) { g.save(); g.translate(x + 14, y - 8 + bob); g.rotate(Math.sin(this.t * 0.2 + i) * 0.5); g.fillStyle = '#fff'; g.fillRect(-2, -14, 14, 18); g.restore(); }
+          g.drawImage(this.members[(i * 5 + row * 3) % this.members.length], x - 24, y - 18 + bob);
+          if ((i + row) % 3 === 0) { g.save(); g.translate(x + 13, y - 6 + bob); g.rotate(Math.sin(this.t * 0.2 + i) * 0.5); g.fillStyle = 'rgba(235,230,215,.85)'; g.fillRect(-2, -12, 11, 14); g.restore(); }
         }
       }
     } else if (this.id === 'rally') {
