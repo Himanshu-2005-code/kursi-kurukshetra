@@ -50,7 +50,13 @@ Each character has three specials, intro, taunt, win and lose dialogue (optional
 | Punch · Kick · Grab · Super | J · K · I · L or Space | , · . · / · ; (or Num 1/2/3/0) |
 
 - **Specials** need a motion and have a 3s cooldown: `↓ ↘ → + Punch`, `↓ ↘ → + Kick`, `↓ ↙ ← + Punch`
-- **Sweep** `↓ + Kick` · **Combos** `P,P,P` `P,P,K` `P,K,K` `K,K`
+- **Command moves:** `↓ + Kick` sweep · `↓ + Punch` low jab · `→ + Punch` overhead (beats crouching) · `← + Kick` spin heel
+- **Combos:** `P,P,P` `P,P,K` `P,K,K` `K,K` `↓P,↓K`
+- **Dash** `→ →` (punch or kick out of it for a running attack) · **Backdash** `← ←` (briefly invincible)
+- **Parry:** tap `→` just before an attack lands. It costs nothing, staggers the attacker and gives you meter, but a missed parry leaves you briefly unable to try again
+- **Counter hit:** hitting an opponent while their attack is still starting up does extra damage and stun
+- **Throw break:** press Grab right as you're grabbed
+- **Juggles and wall splats:** knocked-up opponents can be hit up to three times in the air, and heavy hits near the screen edge bounce them off the wall
 - **Super** when the VOTE BANK meter is full. Taking hits fills it faster than landing them, and faster still when you're behind. **Ballot boxes** drop in now and then: grab one for +30%.
 - `Esc` pause · `M` music · `N` mute · `V` voice lines
 
@@ -61,7 +67,7 @@ Plain HTML, CSS and JavaScript (ES modules). There's no build step and there are
 - `src/rig.js`: procedural character renderer, with adaptive quality that steps the lighting down on slow devices. Characters are skeletons with joint angles plus a "look" (skin, clothes, hair, face). Each one is drawn with cylindrical shading, cloth creases, cast shadows, and a per-fighter lighting pass with key light, ground occlusion and rim light.
 - `src/roster.js`: the cast. Appearance, stats, specials, super and dialogue are all data.
 - `src/fighter.js`: movement, state machine, normals, motion-input specials, cooldowns.
-- `src/fight.js`: rounds, hit detection, blocking, projectiles, the seven supers, ballot pickups, HUD, speech bubbles, super cut-ins.
+- `src/fight.js`: rounds, hit detection, blocking, parries, counter hits, juggles, wall splats, a dynamic camera, impact frames, projectiles, the seven supers, ballot pickups, HUD, speech bubbles, super cut-ins.
 - `src/ai.js`: CPU opponent that reacts with a delay and has to perform the same motion inputs as a player.
 - `src/stages.js`: four stages (The House, Rally Maidan, Gully Chauraha, Film Set).
 - `src/audio.js`: synthesized SFX and dhol music (WebAudio), plus voice lines via speech synthesis.

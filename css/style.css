@@ -177,3 +177,11 @@ html, body { margin: 0; height: 100%; background: #0b0604; overflow: hidden; col
 @media (max-height: 520px) { .roster-tabs button { font-size: 4vh; padding: 0.2vh 3vh 0; } }
 
 .cell .nm { overflow-wrap: anywhere; }
+
+/* phones: player-2 keyboard keys are irrelevant; give the move list the room */
+@media (max-height: 520px) {
+  .panel .cols { grid-template-columns: 1fr 2fr; gap: 2vh 3vh; }
+  .panel .cols .kb-only { display: none; }
+  .panel .cols p { margin: 0.6vh 0; }
+  .panel h3 { font-size: 4.5vh; }
+}
