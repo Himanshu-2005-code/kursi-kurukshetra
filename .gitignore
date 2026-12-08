@@ -4,3 +4,4 @@ node_modules/
 _artifact.html
 local.db
 local.db-*
+_xbot-glb.js

@@ -16,10 +16,18 @@ const toY = (y) => (GROUND - y) * U;
 let base = null; // the loaded glTF
 export function loadModel(onProgress) {
   if (base) return Promise.resolve(base);
-  return new Promise((res, rej) => {
-    new GLTFLoader().load('assets/models/Xbot.glb', (g) => { base = g; res(g); },
+  const loader = new GLTFLoader();
+  const fromFile = () => new Promise((res, rej) => {
+    loader.load('assets/models/Xbot.glb', (g) => res(g),
       (e) => { if (e.total && onProgress) onProgress(e.loaded / e.total); }, rej);
   });
+  // Hosts that don't serve .glb files get the same model packed in a script.
+  const fromScript = async () => {
+    const { GLB_BASE64 } = await import('../assets/models/xbot-glb.js');
+    const bin = Uint8Array.from(atob(GLB_BASE64), (ch) => ch.charCodeAt(0));
+    return new Promise((res, rej) => loader.parse(bin.buffer, '', res, rej));
+  };
+  return fromFile().catch(fromScript).then((g) => { base = g; return g; });
 }
 
 const bone = (root, n) => root.getObjectByName('mixamorig' + n) || root.getObjectByName('mixamorig:' + n);
