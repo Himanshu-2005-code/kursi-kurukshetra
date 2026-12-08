@@ -11,7 +11,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: #0b0604; overflow: hidden; color: var(--cream); font-family: Inter, system-ui, sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; }
 #app { position: fixed; inset: 0; display: grid; place-items: center; }
-#game { width: 100vw; height: 56.25vw; max-height: 100vh; max-width: 177.78vh; display: block; background: #000; image-rendering: auto; }
+#game, #game3d { grid-area: 1 / 1; width: 100vw; height: 56.25vw; max-height: 100vh; max-width: 177.78vh; display: block; background: #000; image-rendering: auto; }
 
 .screen { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; }
 .screen.active { display: flex; }
@@ -192,3 +192,13 @@ html, body { margin: 0; height: 100%; background: #0b0604; overflow: hidden; col
 .grain { position: absolute; inset: 0; pointer-events: none; z-index: 5; opacity: .07; mix-blend-mode: overlay; background-size: 256px 256px; animation: grain .5s steps(4) infinite; }
 @keyframes grain { 0% { background-position: 0 0; } 25% { background-position: -60px 40px; } 50% { background-position: 50px -70px; } 75% { background-position: -30px -20px; } }
 @media (prefers-reduced-motion: reduce) { .grain { animation: none; } }
+
+/* 3D layer sits under the 2D HUD layer */
+#app > * { grid-area: 1 / 1; }
+#game3d { filter: contrast(1.04) saturate(0.95); }
+.loading3d { z-index: 30; background: rgba(8,4,2,.85); padding: 18px 26px; border-radius: 10px; font-family: Teko, sans-serif; font-size: 26px; letter-spacing: 3px; color: var(--gold); text-align: center; box-shadow: inset 0 0 0 2px rgba(255,190,90,.35); }
+.loading3d .lbar { width: 260px; height: 8px; background: rgba(255,255,255,.12); border-radius: 4px; margin-top: 8px; overflow: hidden; }
+#loading3d-bar { height: 100%; width: 5%; background: linear-gradient(90deg, var(--saffron), var(--gold)); transition: width .2s; }
+.toast { z-index: 40; align-self: end; margin-bottom: 8vh; background: rgba(8,4,2,.9); padding: 10px 16px; border-radius: 8px; font-size: 14px; }
+#game { background: transparent; }
+#game3d[hidden], .loading3d[hidden], .toast[hidden] { display: none; }

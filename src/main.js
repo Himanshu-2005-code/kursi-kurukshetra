@@ -28,6 +28,8 @@ const state = {
   p1: 0, p2: 1, picking: 0, tab: 'neta',
   stage: store.get('kk-stage', 0),
   level: store.get('kk-level', 'normal'),
+  gfx: store.get('kk-gfx', '3d'),
+  scene3d: null, loading3d: false,
   bossUnlocked: store.get('kk-boss', false),
   fight: null, paused: false, cpus: null, pads: null,
   t: 0,
@@ -121,6 +123,7 @@ function buildSelect() {
   };
   seg($('#roster-tabs'), [['neta', 'NETAS'], ['filmy', 'FILMY']], state.tab, (v) => { state.tab = v; buildSelect(); });
   seg($('#opt-stage'), STAGES.map((s, i) => [i, s.name]), state.stage, (v) => { state.stage = v; store.set('kk-stage', v); buildSelect(); });
+  seg($('#opt-gfx'), [['3d', '3D (BETA)'], ['2d', '2D']], state.gfx, (v) => { state.gfx = v; store.set('kk-gfx', v); buildSelect(); });
   seg($('#opt-cpu'), [['easy', 'EASY'], ['normal', 'NORMAL'], ['hard', 'HARD']], state.level, (v) => { state.level = v; store.set('kk-level', v); buildSelect(); });
   backdrop.stage = new StageRenderer(STAGES[state.stage].id);
   refreshSelect();
@@ -204,6 +207,41 @@ function startFight() {
   showModal('pause', false); showModal('results', false);
   show('fight');
   audio.startMusic(STAGES[state.stage].music);
+  drop3d();
+  if (state.gfx === '3d') start3d(state.fight);
+}
+
+// ---------- 3D (beta) ----------
+const canvas3d = document.getElementById('game3d');
+let three = null;
+function drop3d() {
+  if (state.scene3d) { try { state.scene3d.dispose(); } catch {} }
+  state.scene3d = null; state.loading3d = false;
+  canvas3d.hidden = true;
+  if (state.fight) state.fight.mode3d = false;
+}
+async function start3d(fight) {
+  state.loading3d = true;
+  const box = $('#loading3d'), bar = $('#loading3d-bar');
+  box.hidden = false; bar.style.width = '5%';
+  try {
+    three = three || await import('./three3d.js');
+    await three.loadModel((p) => { bar.style.width = Math.round(10 + p * 85) + '%'; });
+    if (state.fight !== fight) return; // the player left while it loaded
+    state.scene3d = new three.Scene3D(canvas3d, fight, RS);
+    fight.mode3d = true;
+    canvas3d.hidden = false;
+  } catch (e) {
+    console.error(e);
+    state.gfx = '2d';
+    flashToast('3D could not load on this device, so the game is using 2D graphics.');
+  } finally {
+    state.loading3d = false; box.hidden = true;
+  }
+}
+function flashToast(t) {
+  const el = $('#toast'); el.textContent = t; el.hidden = false;
+  clearTimeout(flashToast.tm); flashToast.tm = setTimeout(() => { el.hidden = true; }, 4000);
 }
 
 function pause(on) {
@@ -214,6 +252,7 @@ function pause(on) {
 }
 
 function quitToSelect() {
+  drop3d();
   state.fight = null; state.paused = false;
   showModal('pause', false); showModal('results', false);
   audio.stopMusic();
@@ -303,7 +342,7 @@ function frame(now) {
 function tick() {
   state.t++;
   const f = state.fight;
-  if (state.screen === 'fight' && f && !state.paused && f.phase !== 'over') {
+  if (state.screen === 'fight' && f && !state.paused && !state.loading3d && f.phase !== 'over') {
     for (let i = 0; i < 2; i++) {
       const cpu = state.cpus[i];
       let v;
@@ -324,6 +363,11 @@ function render() {
   g.setTransform(RS, 0, 0, RS, 0, 0);
   if (state.screen === 'fight' && state.fight) {
     const t0 = performance.now();
+    if (state.scene3d) {
+      // 3D world underneath, 2D HUD and effects on a transparent layer on top
+      g.clearRect(0, 0, W, H);
+      state.scene3d.render();
+    }
     state.fight.draw(g);
     const dt = performance.now() - t0;
     perf.ema = perf.ema ? perf.ema * 0.95 + dt * 0.05 : dt;

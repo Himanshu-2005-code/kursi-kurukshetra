@@ -110,7 +110,7 @@ const BONES = { thigh: 57, shin: 57, torso: 80, neck: 12, ua: 41, fa: 39, headR:
 // rather than the big-headed look of a cartoon.
 const HEAD = 0.85;
 
-function skeleton(pose, look) {
+export function skeleton(pose, look) {
   const k = look.height || 1;
   const L = { thigh: BONES.thigh * k, shin: BONES.shin * k, torso: BONES.torso * k, neck: BONES.neck * k, ua: BONES.ua * k, fa: BONES.fa * k };
   // leg vectors from hip at origin

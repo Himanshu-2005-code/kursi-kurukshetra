@@ -91,9 +91,9 @@ async function getLeaderboard(res) {
 // ---------- static files ----------
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon',
+  '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.glb': 'model/gltf-binary',
 };
-const PUBLIC = ['index.html', 'icon.svg', 'manifest.webmanifest', 'css/', 'src/'];
+const PUBLIC = ['index.html', 'icon.svg', 'manifest.webmanifest', 'css/', 'src/', 'assets/'];
 
 async function serveStatic(req, res) {
   let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);

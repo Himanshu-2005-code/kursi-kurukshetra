@@ -16,7 +16,10 @@
 </head>
 <body>
   <div id="app">
+    <canvas id="game3d" width="1280" height="720" hidden></canvas>
     <canvas id="game" width="1280" height="720"></canvas>
+    <div id="loading3d" class="loading3d" hidden><div>LOADING 3D NETAS…</div><div class="lbar"><div id="loading3d-bar"></div></div></div>
+    <div id="toast" class="toast" hidden></div>
 
     <!-- TITLE -->
     <section id="screen-title" class="screen active">
@@ -54,6 +57,7 @@
           <div class="roster-grid" id="roster-grid"></div>
           <div class="options">
             <div class="opt"><span>STAGE</span><div class="seg" id="opt-stage"></div></div>
+            <div class="opt"><span>GRAPHICS</span><div class="seg" id="opt-gfx"></div></div>
             <div class="opt" id="opt-cpu-wrap"><span>CPU</span><div class="seg" id="opt-cpu"></div></div>
           </div>
           <div class="select-actions">
@@ -155,6 +159,7 @@
 
     <div id="rotate" class="rotate"><div>📱↻<h2>ROTATE YOUR PHONE</h2><p>Kursi Kurukshetra is played in landscape.</p></div></div>
   </div>
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

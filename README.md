@@ -74,6 +74,18 @@ Plain HTML, CSS and JavaScript (ES modules). There's no build step and there are
 
 - `server.js`: small Node server that serves the game and a results API backed by **Turso** (libSQL). Every finished match is recorded, and the title screen's **Neta Rankings** shows wins, losses and best combo per neta, plus the latest headlines.
 
+## 3D mode (beta)
+
+Choose **GRAPHICS: 3D (BETA)** on the select screen. The fight logic is the same; `src/three3d.js` renders it with [three.js](https://threejs.org):
+
+- Each fighter is a rigged 3D human body whose skeleton is driven by the same poses as the 2D renderer, so every move, special and super works in 3D.
+- Costumes are painted onto the body by body part (kurta, saree, suit, uniform, trousers, skin, hair), with 3D accessories: hats, glasses, garlands, chains, faces, kurta and saree drapes.
+- Real lighting with soft shadows, film tone mapping and fog; a 3D floor per stage with the painted, animated scenery behind it.
+- The HUD, speech bubbles, projectiles and effects stay on a 2D layer on top, aligned to the 3D camera.
+- If WebGL or the 3D files can't load, the game falls back to 2D automatically.
+
+**Credits:** the 3D body is the *X Bot* character from [Mixamo](https://www.mixamo.com), as distributed with the three.js examples.
+
 ## Run locally
 
 ```bash

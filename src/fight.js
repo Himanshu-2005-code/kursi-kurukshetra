@@ -654,11 +654,12 @@ export class Fight {
     if (noir) g.filter = 'grayscale(1) contrast(1.15)';
     g.save();
     this.applyCamera(g);
-    this.stage.draw(g, sx, sy, this.excite);
+    const m3 = this.mode3d; // in 3D mode the stage and fighters are drawn by WebGL underneath
+    if (!m3) this.stage.draw(g, sx, sy, this.excite);
     g.translate(sx, sy);
-    this.drawMotes(g);
+    if (!m3) this.drawMotes(g);
 
-    if (this.dark > 0) { g.fillStyle = `rgba(0,0,0,${this.dark})`; g.fillRect(-20, -20, W + 40, H + 40); }
+    if (this.dark > 0 && !m3) { g.fillStyle = `rgba(0,0,0,${this.dark})`; g.fillRect(-20, -20, W + 40, H + 40); }
 
     // trap warning
     for (const f of this.f) {
@@ -673,7 +674,7 @@ export class Fight {
     this.drawBallots(g);
 
     // shadows
-    for (const f of this.f) {
+    for (const f of m3 ? [] : this.f) {
       if (f.state === 'pothole') continue;
       const hgt = Math.max(0, GROUND - f.y);
       const s = Math.max(0.35, 1 - hgt / 400);
@@ -689,7 +690,7 @@ export class Fight {
     for (const f of this.f) if (f.beam) this.drawBeam(g, f);
 
     // fighters: the attacker on top
-    const order = [...this.f].sort((a, b) => (a.state === 'attack' || a.state === 'super' ? 1 : 0) - (b.state === 'attack' || b.state === 'super' ? 1 : 0));
+    const order = m3 ? [] : [...this.f].sort((a, b) => (a.state === 'attack' || a.state === 'super' ? 1 : 0) - (b.state === 'attack' || b.state === 'super' ? 1 : 0));
     for (const f of order) {
       if (f.state === 'pothole') {
         g.save(); g.beginPath(); g.rect(0, 0, W, GROUND + 6); g.clip();
@@ -717,12 +718,13 @@ export class Fight {
       if (f.state === 'bound') this.drawTape(g, f);
     }
 
+    if (m3) for (const f of this.f) { if (f.state === 'dizzy') this.fx.drawStars(g, f); if (f.state === 'bound') this.drawTape(g, f); }
     for (const p of this.proj) this.drawProjectile(g, p);
     this.fx.draw(g);
 
     // Impact frame: a split-second of stark black with white silhouettes on the
     // biggest hits, the way fighting-game anime sells a blow.
-    if (this.impact > 0) {
+    if (this.impact > 0 && !m3) {
       g.fillStyle = this.impact % 2 ? 'rgba(10,0,0,.88)' : 'rgba(255,250,235,.85)';
       g.fillRect(-50, -50, W + 100, H + 100);
       for (const f of this.f) drawFighter(g, f.look, f.pose(), f.x, f.y, f.facing, { flash: 1, flashColor: this.impact % 2 ? '#fff' : '#120000', rim: false });
