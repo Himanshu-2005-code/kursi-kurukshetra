@@ -384,10 +384,13 @@ const LIGHTS = {
 export class Scene3D {
   constructor(canvas, fight, renderScale) {
     this.fight = fight;
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+    // Phones get lighter settings: no multisample anti-aliasing and a smaller
+    // shadow map, which is most of the 3D cost on mobile graphics chips.
+    const phone = matchMedia('(pointer: coarse)').matches;
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !phone, alpha: false, powerPreference: 'high-performance' });
     r.setPixelRatio(1);
     r.setSize(W * renderScale, H * renderScale, false);
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.enabled = true; r.shadowMap.type = phone ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
     const L = LIGHTS[fight.stageId] || LIGHTS.house;
@@ -400,7 +403,7 @@ export class Scene3D {
     this.hemi = new THREE.HemisphereLight(L.sky, L.ground, 1.3); sc.add(this.hemi);
     const key = this.key = new THREE.DirectionalLight(L.key, L.keyI);
     key.position.set(-3, 7, 6); key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
+    key.shadow.mapSize.set(phone ? 1024 : 2048, phone ? 1024 : 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
     Object.assign(key.shadow.camera, { left: -7, right: 7, top: 5, bottom: -1, near: 1, far: 25 });
     sc.add(key);
     const rim = this.rim = new THREE.DirectionalLight(L.fill, 1.6); rim.position.set(4, 4, -6); sc.add(rim);
