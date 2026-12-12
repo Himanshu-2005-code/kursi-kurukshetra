@@ -244,6 +244,12 @@ function flashToast(t) {
   clearTimeout(flashToast.tm); flashToast.tm = setTimeout(() => { el.hidden = true; }, 4000);
 }
 
+// Leaving the tab or app mid-fight (a call, a notification) pauses the game,
+// so nobody loses a round while they're away.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && state.screen === 'fight' && !state.paused) pause(true);
+});
+
 function pause(on) {
   if (state.screen !== 'fight' || !state.fight || state.fight.phase === 'over') return;
   state.paused = on;
