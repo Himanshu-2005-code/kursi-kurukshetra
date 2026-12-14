@@ -11,7 +11,8 @@ const ROUND_TIME = 60;
 const METER = { hitAtt: 0.28, hitDef: 0.58, blockAtt: 0.06, blockDef: 0.3, comeback: 1.6, ballot: 300 };
 
 export class Fight {
-  constructor({ chars, looks, pads, stage, cpu, onEnd }) {
+  constructor({ chars, looks, pads, stage, cpu, onEnd, training = false }) {
+    this.training = training;
     this.f = [new Fighter(chars[0], looks[0], 0, pads[0]), new Fighter(chars[1], looks[1], 1, pads[1])];
     this.stage = new StageRenderer(stage);
     this.stageId = stage;
@@ -34,10 +35,10 @@ export class Fight {
     this.f.forEach((f) => f.reset(false));
     this.proj = [];
     this.timer = ROUND_TIME; this.timerFrames = 0;
-    this.phase = first ? 'intro' : 'ready'; this.phaseT = 0;
+    this.phase = this.training ? 'fight' : first ? 'intro' : 'ready'; this.phaseT = 0;
     this.koWinner = null; this.dark = 0;
     this.ballots = []; this.ballotTimer = 480 + Math.random() * 240;
-    if (first) this.f.forEach((f) => f.setState('intro'));
+    if (first && !this.training) this.f.forEach((f) => f.setState('intro'));
   }
 
   shake(n) { this.shakeAmt = Math.max(this.shakeAmt, n); }
@@ -107,10 +108,25 @@ export class Fight {
     if (this.phase === 'fight') this.updateBallots();
 
     if (this.phase === 'fight') {
-      if (++this.timerFrames >= 60) { this.timerFrames = 0; this.timer--; if (this.timer <= 0) this.endRound('time'); }
-      if (a.hp <= 0 || b.hp <= 0) this.endRound('ko');
+      if (this.training) this.trainingRules();
+      else {
+        if (++this.timerFrames >= 60) { this.timerFrames = 0; this.timer--; if (this.timer <= 0) this.endRound('time'); }
+        if (a.hp <= 0 || b.hp <= 0) this.endRound('ko');
+      }
     } else if (this.phase === 'ko' || this.phase === 'timeup') {
       this.afterRound();
+    }
+  }
+
+  // Training: no clock and no knockouts. Health refills once a fighter has been
+  // back on their feet for a moment, and the player's meter fills while idle.
+  trainingRules() {
+    for (const f of this.f) {
+      if (f.hp < 1) f.hp = 1;
+      const calm = ['idle', 'walk', 'crouch'].includes(f.state);
+      f.calmT = calm ? (f.calmT || 0) + 1 : 0;
+      if (f.calmT > 50 && f.hp < f.maxHp) { f.hp = Math.min(f.maxHp, f.hp + f.maxHp * 0.04); f.ghostHp = Math.max(f.ghostHp, f.hp); }
+      if (f.side === 0 && f.calmT > 50) f.meter = Math.min(1000, f.meter + 25);
     }
   }
 
@@ -952,7 +968,7 @@ export class Fight {
       // name
       g.font = '24px Teko, sans-serif'; g.fillStyle = '#fff'; g.textAlign = left ? 'left' : 'right';
       g.lineWidth = 4; g.strokeStyle = '#000';
-      const nm = f.char.name + (this.cpu?.[f.side] ? '  · CPU' : '');
+      const nm = f.char.name + (this.cpu?.[f.side] ? (this.training ? '  · DUMMY' : '  · CPU') : '');
       g.strokeText(nm, left ? x : x + barW, top + barH + 24); g.fillText(nm, left ? x : x + barW, top + barH + 24);
       // round wins as little chairs
       for (let i = 0; i < 2; i++) {
@@ -998,8 +1014,8 @@ export class Fight {
     g.fillStyle = 'rgba(0,0,0,.7)'; g.beginPath(); g.roundRect(W / 2 - 42, 18, 84, 62, 8); g.fill();
     g.strokeStyle = '#ffc94a'; g.lineWidth = 2; g.stroke();
     g.font = '52px Anton, Impact'; g.textAlign = 'center'; g.fillStyle = this.timer <= 10 ? '#ff6b5e' : '#fff';
-    g.fillText(String(Math.max(0, this.timer)), W / 2, 72);
-    g.font = '16px Teko'; g.fillStyle = '#ffc94a'; g.fillText(`ROUND ${this.round}`, W / 2, 96);
+    g.fillText(this.training ? '∞' : String(Math.max(0, this.timer)), W / 2, 72);
+    g.font = '16px Teko'; g.fillStyle = '#ffc94a'; g.fillText(this.training ? 'TRAINING' : `ROUND ${this.round}`, W / 2, 96);
     // live ticker
     g.fillStyle = 'rgba(160,20,20,.85)'; g.fillRect(0, H - 18, W, 18);
     g.fillStyle = '#fff'; g.font = '15px Teko'; g.textAlign = 'left';

@@ -31,6 +31,13 @@ Original fighters built on movie genres and tropes, not on any actor or film cha
 
 Each character has three specials, intro, taunt, win and lose dialogue (optionally spoken aloud), and a post-match "Kursi Times" headline.
 
+## Game modes
+
+- **VS CPU**: one match against the computer, on Easy, Normal or Hard.
+- **Local 2 Player**: two people on one keyboard.
+- **Campaign (Chunav Yatra)**: pick one fighter and clear seven stops on the campaign trail. The rivals are shuffled every run, the CPU gets harder as you go (Easy → Normal → Hard), and the last stop is always the boss, High Command. Each win scores points for health left, your best combo and perfect rounds, and later stops are worth more. If you lose, you can continue from the same stop, but it costs 25% of your score. Your best campaign score is saved in the browser.
+- **Training**: no timer and no knockouts. Health refills after a moment, and your vote bank fills while you stand still, so you can practise supers. The dummy can stand, crouch, block (it guards high or low by reading your attack) or fight back. The **MOVES** panel lists your fighter's specials, command moves, combos and techniques.
+
 ## Design decisions
 
 - **Original characters only.** Every fighter is an invented archetype (the orator, the bureaucrat, the turncoat, the action hero) rather than a real politician, actor or film character. The satire targets types of behaviour, so it lands with anyone and keeps the project free of likeness and copyright issues.

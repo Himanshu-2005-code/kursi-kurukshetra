@@ -30,6 +30,8 @@
         <div class="title-menu">
           <button class="btn big" data-action="vs-cpu">⚔ VS CPU</button>
           <button class="btn big" data-action="vs-2p">👥 LOCAL 2 PLAYER</button>
+          <button class="btn big" data-action="arcade">🗳 CAMPAIGN</button>
+          <button class="btn ghost" data-action="training">TRAINING</button>
           <button class="btn ghost" data-action="rankings">NETA RANKINGS</button>
           <button class="btn ghost" data-action="how">CONTROLS</button>
         </div>
@@ -58,6 +60,7 @@
           <div class="options">
             <div class="opt"><span>STAGE</span><div class="seg" id="opt-stage"></div></div>
             <div class="opt"><span>GRAPHICS</span><div class="seg" id="opt-gfx"></div></div>
+            <div class="opt" id="opt-dummy-wrap"><span>DUMMY</span><div class="seg" id="opt-dummy"></div></div>
             <div class="opt" id="opt-cpu-wrap"><span>CPU</span><div class="seg" id="opt-cpu"></div></div>
           </div>
           <div class="select-actions">
@@ -116,6 +119,31 @@
       </div>
     </section>
 
+    <!-- CAMPAIGN -->
+    <section id="screen-campaign" class="screen modal">
+      <div class="panel campaign">
+        <div class="camp-head">
+          <h2>CHUNAV YATRA</h2>
+          <div class="camp-score">SCORE <b id="camp-score">0</b> <span class="dim">· BEST <span id="camp-best">0</span></span></div>
+        </div>
+        <p class="dim camp-sub">Seven stops on the campaign trail. Win them all to take the chair.</p>
+        <div class="trail" id="camp-trail"></div>
+        <div class="camp-next">
+          <canvas id="camp-portrait" width="220" height="220"></canvas>
+          <div>
+            <div class="camp-stop" id="camp-stop"></div>
+            <div class="camp-name" id="camp-name"></div>
+            <div class="camp-meta" id="camp-meta"></div>
+            <div class="camp-quote" id="camp-quote"></div>
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn big" data-action="camp-fight">FIGHT ›</button>
+          <button class="btn ghost" data-action="quit">QUIT CAMPAIGN</button>
+        </div>
+      </div>
+    </section>
+
     <!-- PAUSE -->
     <section id="screen-pause" class="screen modal">
       <div class="panel small">
@@ -139,11 +167,22 @@
         <div class="res-win" id="res-win"></div>
         <div class="res-quote" id="res-quote"></div>
         <div class="row">
-          <button class="btn" data-action="rematch">REMATCH</button>
+          <button class="btn" data-action="rematch" id="btn-rematch">REMATCH</button>
+          <button class="btn" data-action="next-stop" id="btn-next" hidden>NEXT STOP ›</button>
+          <button class="btn" data-action="continue" id="btn-continue" hidden>CONTINUE</button>
           <button class="btn ghost" data-action="quit">CHARACTER SELECT</button>
         </div>
       </div>
     </section>
+
+    <!-- TRAINING PANEL -->
+    <div id="train-panel" class="train-panel" hidden>
+      <button class="train-toggle" data-action="train-toggle">MOVES ▾</button>
+      <div class="train-body" id="train-body">
+        <div class="train-dummy"><span>DUMMY</span><div class="seg" id="train-dummy"></div></div>
+        <div id="train-moves"></div>
+      </div>
+    </div>
 
     <!-- TOUCH CONTROLS -->
     <div id="touch" class="touch">

@@ -154,3 +154,26 @@ export class CPU {
     }
   }
 }
+
+// Training dummy: stands still, crouches, blocks everything, or fights back.
+export class Dummy {
+  constructor(mode = 'stand') { this.setMode(mode); }
+  setMode(mode) { this.mode = mode; this.cpu = mode === 'cpu' ? new CPU('normal') : null; }
+  think(fight, me, opp) {
+    const out = { left: false, right: false, up: false, down: false, punch: false, kick: false, grab: false, super: false };
+    if (this.cpu) { this.cpu.think(fight, me, opp); this.out = this.cpu.out; return; }
+    if (this.mode === 'crouch') out.down = true;
+    if (this.mode === 'block') {
+      // only guard when something is actually coming, so it doesn't walk backwards
+      const incoming = fight.proj.find((p) => p.owner === opp && Math.abs(p.x - me.x) < 320);
+      const threat = incoming || opp.state === 'super' || (opp.state === 'attack' && Math.abs(opp.x - me.x) < 300);
+      if (!threat) { this.out = out; return; }
+      const away = opp.x < me.x ? 'right' : 'left';
+      out[away] = true;
+      // read the incoming attack's height: low attacks are blocked crouching
+      const low = (opp.move && opp.move.lvl === 'low') || fight.proj.some((p) => p.owner === opp && p.lvl === 'low');
+      if (low) out.down = true;
+    }
+    this.out = out;
+  }
+}

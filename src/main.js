@@ -4,7 +4,7 @@ import { ROSTER, altLook } from './roster.js';
 import { STAGES, StageRenderer, W, H, GROUND } from './stages.js';
 import { drawFighter, drawPortrait, idlePose, POSES, mkPose, setRenderScale, setQuality, getQuality } from './rig.js';
 import { Fight } from './fight.js';
-import { CPU } from './ai.js';
+import { CPU, Dummy } from './ai.js';
 
 const canvas = document.getElementById('game');
 const g = canvas.getContext('2d');
@@ -29,6 +29,8 @@ const state = {
   stage: store.get('kk-stage', 0),
   level: store.get('kk-level', 'normal'),
   gfx: store.get('kk-gfx', '3d'),
+  dummy: store.get('kk-dummy', 'stand'),
+  arc: null, curStage: 0,
   scene3d: null, loading3d: false,
   bossUnlocked: store.get('kk-boss', false),
   fight: null, paused: false, cpus: null, pads: null,
@@ -53,12 +55,18 @@ document.addEventListener('click', (e) => {
   switch (a) {
     case 'vs-cpu': goSelect('cpu'); break;
     case 'vs-2p': goSelect('2p'); break;
+    case 'arcade': goSelect('arcade'); break;
+    case 'training': goSelect('training'); break;
+    case 'camp-fight': showModal('campaign', false); startFight(); break;
+    case 'next-stop': showModal('results', false); showCampaign(); break;
+    case 'continue': showModal('results', false); state.arc.continues++; state.arc.score = Math.floor(state.arc.score * 0.75); startFight(); break;
+    case 'train-toggle': { const b = $('#train-body'); b.hidden = !b.hidden; $('.train-toggle').textContent = b.hidden ? 'MOVES ▸' : 'MOVES ▾'; break; }
     case 'how': showModal('how', true); break;
     case 'rankings': openRankings(); break;
     case 'close-rankings': showModal('rankings', false); break;
     case 'close-how': showModal('how', false); break;
     case 'back': show('title'); break;
-    case 'fight': startFight(); break;
+    case 'fight': if (state.mode === 'arcade') newCampaign(); else startFight(); break;
     case 'pause': pause(true); break;
     case 'resume': pause(false); break;
     case 'toggle-sound': audio.setMuted(!audio.muted); syncToggles(); break;
@@ -80,9 +88,12 @@ function goSelect(mode) {
   state.mode = mode;
   input.twoPlayer = mode === '2p';
   state.picking = 0;
-  $('#select-mode').textContent = mode === 'cpu' ? '1P vs CPU' : '1P vs 2P · LOCAL';
-  $('#preview-p2 .pv-tag').textContent = mode === 'cpu' ? 'CPU' : 'P2';
+  $('#select-mode').textContent = { cpu: '1P vs CPU', '2p': '1P vs 2P · LOCAL', arcade: 'CAMPAIGN · PICK YOUR NETA', training: 'TRAINING' }[mode];
+  $('#preview-p2 .pv-tag').textContent = { cpu: 'CPU', '2p': 'P2', arcade: 'RIVALS', training: 'DUMMY' }[mode];
+  $('#preview-p2').style.visibility = mode === 'arcade' ? 'hidden' : '';
   $('#opt-cpu-wrap').style.display = mode === 'cpu' ? '' : 'none';
+  $('#opt-dummy-wrap').style.display = mode === 'training' ? '' : 'none';
+  $('#btn-fight').textContent = mode === 'arcade' ? 'START ›' : mode === 'training' ? 'PRACTISE' : 'FIGHT!';
   buildSelect();
   show('select');
 }
@@ -108,7 +119,8 @@ function buildSelect() {
       e.stopPropagation(); audio.unlock();
       if (!available(i)) { audio.play('block'); flashHint('Win any match in VS CPU to unlock the boss.'); return; }
       audio.play('select');
-      if (state.picking === 0) { state.p1 = i; state.picking = 1; } else { state.p2 = i; state.picking = 0; }
+      if (state.mode === 'arcade') state.p1 = i;
+      else if (state.picking === 0) { state.p1 = i; state.picking = 1; } else { state.p2 = i; state.picking = 0; }
       refreshSelect();
     });
     grid.appendChild(cell);
@@ -124,6 +136,8 @@ function buildSelect() {
   seg($('#roster-tabs'), [['neta', 'NETAS'], ['filmy', 'FILMY']], state.tab, (v) => { state.tab = v; buildSelect(); });
   seg($('#opt-stage'), STAGES.map((s, i) => [i, s.name]), state.stage, (v) => { state.stage = v; store.set('kk-stage', v); buildSelect(); });
   seg($('#opt-gfx'), [['3d', '3D (BETA)'], ['2d', '2D']], state.gfx, (v) => { state.gfx = v; store.set('kk-gfx', v); buildSelect(); });
+  const dummies = [['stand', 'STAND'], ['crouch', 'CROUCH'], ['block', 'BLOCK'], ['cpu', 'FIGHT BACK']];
+  seg($('#opt-dummy'), dummies, state.dummy, (v) => { state.dummy = v; store.set('kk-dummy', v); buildSelect(); });
   seg($('#opt-cpu'), [['easy', 'EASY'], ['normal', 'NORMAL'], ['hard', 'HARD']], state.level, (v) => { state.level = v; store.set('kk-level', v); buildSelect(); });
   backdrop.stage = new StageRenderer(STAGES[state.stage].id);
   refreshSelect();
@@ -138,7 +152,7 @@ function refreshSelect() {
     c.classList.toggle('p1', i === state.p1); c.classList.toggle('p2', i === state.p2);
     c.querySelectorAll('.badge').forEach((b) => b.remove());
     if (i === state.p1) { const b = document.createElement('div'); b.className = 'badge b1'; b.textContent = 'P1'; c.appendChild(b); }
-    if (i === state.p2) { const b = document.createElement('div'); b.className = 'badge b2'; b.textContent = state.mode === 'cpu' ? 'CPU' : 'P2'; c.appendChild(b); }
+    if (i === state.p2 && state.mode !== 'arcade') { const b = document.createElement('div'); b.className = 'badge b2'; b.textContent = { cpu: 'CPU', '2p': 'P2', training: 'DUMMY' }[state.mode]; c.appendChild(b); }
   });
   [['#preview-p1', state.p1], ['#preview-p2', state.p2]].forEach(([sel, i]) => {
     const c = ROSTER[i];
@@ -194,19 +208,24 @@ input.onKey((code) => {
 function startFight() {
   audio.unlock();
   audio.play('confirm');
-  const c1 = ROSTER[state.p1], c2 = ROSTER[state.p2];
-  const looks = [c1.look, state.p1 === state.p2 ? altLook(c2.look) : c2.look];
+  const arc = state.mode === 'arcade' ? state.arc : null;
+  const p2 = arc ? ROSTER.findIndex((c) => c.id === arc.ladder[arc.i]) : state.p2;
+  const c1 = ROSTER[state.p1], c2 = ROSTER[p2];
+  const looks = [c1.look, state.p1 === p2 ? altLook(c2.look) : c2.look];
+  state.curStage = arc ? arc.stages[arc.i] : state.stage;
   state.pads = [new Pad(), new Pad()];
-  state.cpus = [null, state.mode === 'cpu' ? new CPU(state.level) : null];
+  const opp = arc ? new CPU(LADDER_LEVELS[arc.i]) : state.mode === 'cpu' ? new CPU(state.level) : state.mode === 'training' ? new Dummy(state.dummy) : null;
+  state.cpus = [null, opp];
   state.fight = new Fight({
-    chars: [c1, c2], looks, pads: state.pads, stage: STAGES[state.stage].id,
-    cpu: state.cpus, onEnd: onMatchEnd,
+    chars: [c1, c2], looks, pads: state.pads, stage: STAGES[state.curStage].id,
+    cpu: state.cpus, onEnd: onMatchEnd, training: state.mode === 'training',
   });
+  setupTraining(c1);
   state.fight.touchLayout = touch;
   state.paused = false;
   showModal('pause', false); showModal('results', false);
   show('fight');
-  audio.startMusic(STAGES[state.stage].music);
+  audio.startMusic(STAGES[state.curStage].music);
   drop3d();
   if (state.gfx === '3d') start3d(state.fight);
 }
@@ -254,11 +273,13 @@ function pause(on) {
   if (state.screen !== 'fight' || !state.fight || state.fight.phase === 'over') return;
   state.paused = on;
   showModal('pause', on);
-  if (on) audio.stopMusic(); else audio.startMusic(STAGES[state.stage].music);
+  if (on) audio.stopMusic(); else audio.startMusic(STAGES[state.curStage].music);
 }
 
 function quitToSelect() {
   drop3d();
+  showModal('campaign', false);
+  $('#train-panel').hidden = true;
   state.fight = null; state.paused = false;
   showModal('pause', false); showModal('results', false);
   audio.stopMusic();
@@ -266,11 +287,95 @@ function quitToSelect() {
   buildSelect(); show('select');
 }
 
+// ---------- campaign ----------
+const LADDER_LEVELS = ['easy', 'easy', 'normal', 'normal', 'normal', 'hard', 'hard'];
+function newCampaign() {
+  const me = ROSTER[state.p1].id;
+  const pool = ROSTER.filter((c) => !c.boss && c.id !== me).map((c) => c.id);
+  for (let i = pool.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const ladder = pool.slice(0, 6);
+  ladder.push(me === 'highcommand' ? pool[6] : 'highcommand'); // the final stop is the boss
+  const stages = ladder.map((_, i) => (i === 6 ? 0 : i % STAGES.length));
+  state.arc = { ladder, stages, i: 0, score: 0, continues: 0 };
+  showCampaign();
+}
+
+function showCampaign() {
+  const a = state.arc;
+  $('#camp-score').textContent = a.score.toLocaleString('en-IN');
+  $('#camp-best').textContent = store.get('kk-best-campaign', 0).toLocaleString('en-IN');
+  const trail = $('#camp-trail'); trail.innerHTML = '';
+  a.ladder.forEach((id, i) => {
+    const c = ROSTER.find((x) => x.id === id);
+    const st = document.createElement('div');
+    st.className = 'stop ' + (i < a.i ? 'done' : i === a.i ? 'now' : 'locked');
+    const cv = document.createElement('canvas'); cv.width = cv.height = 120;
+    drawPortrait(cv.getContext('2d'), c.look, 56, 52, 110, { facing: -1 });
+    st.appendChild(cv);
+    if (i < a.i) { const t = document.createElement('div'); t.className = 'tick'; t.textContent = '✓'; st.appendChild(t); }
+    const nm = document.createElement('div'); nm.textContent = i <= a.i ? c.name : i === 6 ? 'FINAL BOSS' : '???'; st.appendChild(nm);
+    const lv = document.createElement('div'); lv.className = 'lvl'; lv.textContent = `STOP ${i + 1}`; st.appendChild(lv);
+    trail.appendChild(st);
+  });
+  const c = ROSTER.find((x) => x.id === a.ladder[a.i]);
+  const pc = $('#camp-portrait'), pg = pc.getContext('2d');
+  pg.clearRect(0, 0, pc.width, pc.height);
+  drawPortrait(pg, c.look, 104, 70, 200, { facing: -1 });
+  $('#camp-stop').textContent = a.i === 6 ? 'FINAL STOP · THE BOSS' : `STOP ${a.i + 1} OF 7`;
+  $('#camp-name').textContent = c.name;
+  $('#camp-name').style.color = c.color;
+  $('#camp-meta').textContent = `${STAGES[a.stages[a.i]].name} · CPU ${LADDER_LEVELS[a.i].toUpperCase()}`;
+  $('#camp-quote').textContent = `"${pick(c.lines.intro)}"`;
+  showModal('campaign', true);
+}
+
+// ---------- training ----------
+function setupTraining(c) {
+  const panel = $('#train-panel');
+  panel.hidden = state.mode !== 'training';
+  if (panel.hidden) return;
+  if (touch) { $('#train-body').hidden = true; $('.train-toggle').textContent = 'MOVES ▸'; }
+  const box = $('#train-dummy'); box.innerHTML = '';
+  [['stand', 'STAND'], ['crouch', 'CROUCH'], ['block', 'BLOCK'], ['cpu', 'FIGHT BACK']].forEach(([v, label]) => {
+    const b = document.createElement('button'); b.textContent = label; b.className = v === state.dummy ? 'on' : '';
+    b.addEventListener('click', (e) => {
+      e.stopPropagation(); state.dummy = v; store.set('kk-dummy', v);
+      state.cpus[1]?.setMode?.(v);
+      box.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    });
+    box.appendChild(b);
+  });
+  const sp = c.specials;
+  const row = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
+  $('#train-moves').innerHTML = `
+    <h4>${c.name} · SPECIALS</h4><table>
+    ${sp.fwdP ? row('↓↘→ P', sp.fwdP.name) : ''}${sp.fwdK ? row('↓↘→ K', sp.fwdK.name) : ''}${sp.downP ? row('↓↙← P', sp.downP.name) : ''}
+    ${row('SUPER', c.super.name + ' (L / Space, full meter)')}</table>
+    <h4>COMMAND MOVES</h4><table>
+    ${row('↓ K', 'Sweep')}${row('↓ P', 'Low jab')}${row('→ P', 'Overhead')}${row('← K', 'Spin heel')}${row('I', 'Grab')}</table>
+    <h4>COMBOS</h4><table>${row('P P P', 'Three-hit string')}${row('P P K', 'Knockdown kick')}${row('P K K', 'High kick finish')}${row('↓P ↓K', 'Low string')}</table>
+    <h4>TECHNIQUES</h4><table>${row('→ →', 'Dash, then P or K')}${row('← ←', 'Backdash')}${row('tap →', 'Parry, just before a hit')}${row('I', 'Throw break, when grabbed')}</table>`;
+}
+
 const pick = (a) => a[(Math.random() * a.length) | 0];
 function onMatchEnd(res) {
   audio.stopMusic();
   const youWon = res.winner && res.winner.side === 0;
-  if (state.mode === 'cpu' && youWon && !state.bossUnlocked) { state.bossUnlocked = true; store.set('kk-boss', true); }
+  if ((state.mode === 'cpu' || state.mode === 'arcade') && youWon && !state.bossUnlocked) { state.bossUnlocked = true; store.set('kk-boss', true); }
+  const arc = state.mode === 'arcade' ? state.arc : null;
+  let campaignWon = false, gained = 0;
+  if (arc && youWon) {
+    const w = res.winner, combo = res.stats.maxCombo[0];
+    gained = Math.round((1000 + (w.hp / w.maxHp) * 1000 + (res.stats.perfect ? 2000 : 0) + combo * 50) * (1 + arc.i * 0.25));
+    arc.score += gained; arc.i++;
+    if (arc.i >= arc.ladder.length) {
+      campaignWon = true;
+      if (arc.score > store.get('kk-best-campaign', 0)) store.set('kk-best-campaign', arc.score);
+    }
+  }
+  $('#btn-rematch').hidden = !!arc;
+  $('#btn-next').hidden = !(arc && youWon && !campaignWon);
+  $('#btn-continue').hidden = !(arc && !youWon);
   const W_ = res.winner?.char.name || 'NOBODY';
   const L_ = res.loser?.char.name || 'EVERYBODY';
   const stage = STAGES.find((s) => s.id === res.stage);
@@ -285,12 +390,13 @@ function onMatchEnd(res) {
   if (res.stats.perfect) head = `${W_} wins unopposed; ${L_}'s deposit forfeited`;
   if (res.stats.timeout && res.winner) head = `Time runs out! Exit poll declares ${W_} winner on technicality`;
   if (res.stage === 'gully' && Math.random() < 0.4 && res.winner) head = `Stray cow halts traffic as ${W_} flattens ${L_} at pothole junction`;
+  if (campaignWon) head = `${W_} sworn in! Takes the chair after a seven-stop campaign`;
   $('#res-head').textContent = head;
   postResult({
     winner: res.winner?.char.id ?? null, loser: res.loser?.char.id ?? null,
-    mode: state.mode, level: state.mode === 'cpu' ? state.level : '', stage: res.stage,
+    mode: state.mode, level: state.mode === 'cpu' ? state.level : arc ? LADDER_LEVELS[Math.min(arc.i, 6)] : '', stage: res.stage,
     rounds: res.fighters[0].wins + res.fighters[1].wins, maxCombo: Math.max(...res.stats.maxCombo),
-    perfect: res.stats.perfect, playerWon: state.mode === 'cpu' ? youWon : null, headline: head,
+    perfect: res.stats.perfect, playerWon: state.mode === 'cpu' || arc ? youWon : null, headline: head,
   });
   const combo = res.winner ? res.stats.maxCombo[res.winner.side] : 0;
   const supers = res.stats.supers[0] + res.stats.supers[1];
@@ -298,7 +404,9 @@ function onMatchEnd(res) {
     <p><b>${stage.name.toUpperCase()} —</b> In proceedings that observers described as "exactly what we expected, but louder", ${W_} got the better of ${L_} in a ${res.fighters[0].wins + res.fighters[1].wins}-round contest.</p>
     <p>The longest combo of the evening ran to <b>${combo} hits</b>, and ${supers ? `<b>${supers}</b> super move${supers > 1 ? 's were' : ' was'} unleashed` : 'no super moves were used, disappointing the crowd'}. A committee has been formed to study the results; it will report back in 2047.</p>
     <p>${pick(['The opposition has demanded an inquiry.', 'Exit polls, as usual, were wrong.', 'A stray cow was later seen eating a campaign poster.', 'Free chai was promised; it did not arrive.'])} ${pick(['Sources say the mic is still on.', 'Both sides thanked the voters, the media, and nobody else.', 'Prime-time debates are expected to last six hours.'])}</p>`;
-  $('#res-win').textContent = res.winner ? (state.mode === 'cpu' ? (youWon ? 'YOU WIN!' : 'YOU LOSE!') : `${res.winner.side === 0 ? 'P1' : 'P2'} WINS!`) : 'DRAW';
+  $('#res-win').textContent = campaignWon ? `CAMPAIGN WON · ${arc.score.toLocaleString('en-IN')} PTS`
+    : arc ? (youWon ? `STOP CLEARED · +${gained.toLocaleString('en-IN')} PTS` : 'DEFEATED · CONTINUE COSTS 25% OF YOUR SCORE')
+    : res.winner ? (state.mode === 'cpu' ? (youWon ? 'YOU WIN!' : 'YOU LOSE!') : `${res.winner.side === 0 ? 'P1' : 'P2'} WINS!`) : 'DRAW';
   $('#res-quote').textContent = res.winner ? `${res.winner.char.name}: "${pick(res.winner.char.lines.win)}"` : '';
   setTimeout(() => showModal('results', true), 400);
 }

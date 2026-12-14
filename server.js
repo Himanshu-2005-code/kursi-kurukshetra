@@ -11,7 +11,7 @@ const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const PORT = Number(process.env.PORT) || 3000;
 const CHARS = new Set(['bhashan', 'manifesto', 'babu', 'thekedar', 'yuva', 'dalbadlu', 'highcommand', 'don', 'inspector', 'gunslinger', 'noir', 'kungfu', 'explosion']);
 const STAGES = new Set(['house', 'rally', 'gully', 'filmset']);
-const MODES = new Set(['cpu', '2p']);
+const MODES = new Set(['cpu', '2p', 'arcade']);
 const LEVELS = new Set(['easy', 'normal', 'hard', '']);
 
 const db = createClient({

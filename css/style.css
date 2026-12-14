@@ -202,3 +202,53 @@ html, body { margin: 0; height: 100%; background: #0b0604; overflow: hidden; col
 .toast { z-index: 40; align-self: end; margin-bottom: 8vh; background: rgba(8,4,2,.9); padding: 10px 16px; border-radius: 8px; font-size: 14px; }
 #game { background: transparent; }
 #game3d[hidden], .loading3d[hidden], .toast[hidden] { display: none; }
+
+/* ---------- campaign ---------- */
+.campaign { width: min(920px, 94vw); gap: 14px; }
+.camp-head { display: flex; justify-content: space-between; align-items: baseline; width: 100%; gap: 12px; flex-wrap: wrap; }
+.camp-score { font-family: Teko, sans-serif; font-size: 24px; letter-spacing: 2px; }
+.camp-score b { color: var(--gold); font-size: 30px; font-variant-numeric: tabular-nums; }
+.camp-sub { margin: 0; }
+.trail { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; width: 100%; position: relative; }
+.trail::before { content: ''; position: absolute; left: 6%; right: 6%; top: 38%; border-top: 3px dashed rgba(255,200,120,.35); z-index: 0; }
+.stop { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; font-family: Teko, sans-serif; font-size: 15px; letter-spacing: 1px; line-height: 1; text-align: center; }
+.stop canvas { width: 100%; max-width: 92px; aspect-ratio: 1; border-radius: 50%; background: #1d0c05; box-shadow: inset 0 0 0 3px rgba(255,190,90,.25); }
+.stop.done canvas { box-shadow: inset 0 0 0 3px #2fbf6a; filter: saturate(.6) brightness(.8); }
+.stop.now canvas { box-shadow: 0 0 0 3px var(--gold), 0 0 22px var(--saffron); }
+.stop.locked canvas { filter: brightness(.25) grayscale(1); }
+.stop .tick { position: absolute; top: 0; right: 10%; background: #2fbf6a; color: #000; border-radius: 50%; width: 22px; height: 22px; display: grid; place-items: center; font-size: 15px; font-weight: 700; }
+.stop .lvl { opacity: .7; font-size: 13px; }
+.camp-next { display: flex; gap: 18px; align-items: center; width: 100%; text-align: left; background: rgba(0,0,0,.3); border-radius: 10px; padding: 10px 16px; }
+.camp-next canvas { width: 130px; height: 130px; flex: none; border-radius: 10px; background: radial-gradient(circle at 50% 40%, #5b2a10, #160904); }
+.camp-stop { font-family: Teko, sans-serif; letter-spacing: 3px; color: var(--gold); font-size: 18px; }
+.camp-name { font-family: Anton, Impact, sans-serif; font-size: 34px; line-height: 1; }
+.camp-meta { font-family: Teko, sans-serif; font-size: 18px; letter-spacing: 1px; opacity: .8; }
+.camp-quote { font-style: italic; margin-top: 4px; opacity: .9; }
+@media (max-height: 520px) {
+  .campaign { gap: 1.2vh; padding: 2vh 3vh; }
+  .camp-sub { display: none; }
+  .stop { font-size: 3vh; } .stop .lvl { display: none; }
+  .stop canvas { max-width: 13vh; }
+  .camp-next { padding: 1vh 2vh; } .camp-next canvas { width: 20vh; height: 20vh; }
+  .camp-name { font-size: 6vh; } .camp-quote { font-size: 12px; }
+}
+
+/* ---------- training ---------- */
+.train-panel { position: absolute; z-index: 12; left: max(12px, env(safe-area-inset-left, 0px)); top: 17vh; max-width: min(340px, 40vw); font-size: 13px; }
+.train-toggle { font-family: Teko, sans-serif; font-size: 18px; letter-spacing: 2px; background: rgba(8,4,2,.8); color: var(--gold); border: 1px solid rgba(255,200,120,.4); border-radius: 6px; padding: 2px 12px 0; cursor: pointer; }
+.train-body { margin-top: 6px; background: rgba(8,4,2,.78); border-radius: 8px; padding: 10px 12px; box-shadow: inset 0 0 0 1px rgba(255,200,120,.25); max-height: 60vh; overflow: auto; }
+.train-body[hidden] { display: none; }
+.train-dummy { display: flex; align-items: center; gap: 8px; font-family: Teko, sans-serif; font-size: 17px; letter-spacing: 2px; color: var(--gold); margin-bottom: 8px; flex-wrap: wrap; }
+.train-moves table { border-collapse: collapse; width: 100%; }
+#train-moves td { padding: 2px 6px 2px 0; vertical-align: top; }
+#train-moves td:first-child { font-family: Teko, sans-serif; font-size: 16px; color: var(--gold); white-space: nowrap; letter-spacing: 1px; }
+#train-moves h4 { margin: 8px 0 2px; font-family: Teko, sans-serif; letter-spacing: 2px; font-weight: 600; font-size: 15px; opacity: .7; }
+@media (max-height: 520px) {
+  .train-panel { top: 25vh; max-width: 36vw; font-size: 11px; }
+  .train-toggle { font-size: 15px; padding: 1px 8px 0; }
+  .train-body { max-height: 40vh; padding: 6px 8px; }
+  .train-dummy { font-size: 14px; gap: 4px; margin-bottom: 4px; }
+  .train-dummy .seg button { font-size: 14px; padding: 1px 6px 0; }
+  #train-moves td:first-child { font-size: 13px; }
+  #train-moves h4 { font-size: 12px; margin-top: 4px; }
+}
